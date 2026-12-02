@@ -58,6 +58,16 @@ export const faqs = pgTable("faqs", {
   order: integer("sort_order").notNull().default(0),
 });
 
+export const timeline = pgTable("timeline", {
+  id: serial("id").primaryKey(),
+  kind: varchar("kind", { length: 20 }).notNull().default("trabalho"),
+  title: varchar("title", { length: 160 }).notNull(),
+  place: varchar("place", { length: 200 }).notNull(),
+  period: varchar("period", { length: 80 }).notNull(),
+  description: text("description").notNull(),
+  order: integer("sort_order").notNull().default(0),
+});
+
 export const messages = pgTable("messages", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 120 }).notNull(),
@@ -90,4 +100,5 @@ export type Profile = typeof profile.$inferSelect;
 export type Skill = typeof skills.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type Faq = typeof faqs.$inferSelect;
+export type TimelineEntry = typeof timeline.$inferSelect;
 export type Message = typeof messages.$inferSelect;

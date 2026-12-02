@@ -5,6 +5,7 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        vidro: "var(--vidro)",
         term: {
           bg: "#0c0c0c",
           panel: "#1f1f1f",
@@ -16,18 +17,19 @@ const config: Config = {
           danger: "#e74856",
           ink: "#0c0c0c",
         },
-        // Design system do "Universo" (buraco negro)
+        // Design System "Editorial Técnico": os nomes bh-* foram mantidos, mas apontam para os tokens
+        // (variáveis em globals.css), então o site inteiro troca de tema sem mexer nos componentes.
         bh: {
-          void: "#040203",
-          surface: "#120a07",
-          line: "#3a2218",
-          ember: "#ff7a1a",
-          amber: "#ffb454",
-          flare: "#ffe9b8",
-          plasma: "#ff4d1a",
-          text: "#f3e7dc",
-          mute: "#a08a7a",
-          star: "#aebcff",
+          void: "rgb(var(--fundo-rgb) / <alpha-value>)",
+          surface: "rgb(var(--superficie-rgb) / <alpha-value>)",
+          line: "rgb(var(--borda-rgb) / <alpha-value>)",
+          ember: "rgb(var(--acento-rgb) / <alpha-value>)",
+          amber: "rgb(var(--destaque-rgb) / <alpha-value>)",
+          flare: "rgb(var(--texto-rgb) / <alpha-value>)",
+          plasma: "rgb(var(--erro-rgb) / <alpha-value>)",
+          text: "rgb(var(--texto-rgb) / <alpha-value>)",
+          mute: "rgb(var(--texto-2-rgb) / <alpha-value>)",
+          star: "rgb(var(--texto-2-rgb) / <alpha-value>)",
         },
       },
       keyframes: {
@@ -42,7 +44,8 @@ const config: Config = {
         approach: "approach 3.2s cubic-bezier(0.55, 0, 0.9, 0.45) infinite",
       },
       fontFamily: {
-        display: ["var(--font-display)", "system-ui", "sans-serif"],
+        display: ["var(--font-body)", "system-ui", "-apple-system", "sans-serif"], // corpo (Plus Jakarta Sans)
+        heading: ["var(--font-display)", "system-ui", "sans-serif"], // títulos (Space Grotesk)
         code: ["var(--font-mono)", "ui-monospace", "Menlo", "monospace"],
         mono: ["Cascadia Mono", "Consolas", "var(--font-mono)", "ui-monospace", "Menlo", "monospace"],
       },

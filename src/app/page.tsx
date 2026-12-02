@@ -1,5 +1,6 @@
-import { getFaqs, getProfile, getProjects, getSkills } from "@/db/queries";
-import { UniversoHome } from "@/components/universo/universo-home";
+import { getFaqs, getProfile, getProjects, getSkills, getTimeline } from "@/db/queries";
+import type { TimelineEntry } from "@/db/schema";
+import { EditorialHome } from "@/components/home/editorial-home";
 import { projectImageSrc, publicImageSrc } from "@/lib/image-data";
 import type { OrbitProject } from "@/lib/orbit";
 import { TIMELINE } from "@/lib/timeline";
@@ -8,11 +9,12 @@ import { TIMELINE } from "@/lib/timeline";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [profile, skills, rows, faqs] = await Promise.all([
+  const [profile, skills, rows, faqs, timelineRows] = await Promise.all([
     getProfile(),
     getSkills(),
     getProjects(),
     getFaqs(),
+    getTimeline(),
   ]);
 
   const projects: OrbitProject[] = rows.map((p) => ({
@@ -26,68 +28,28 @@ export default async function HomePage() {
     technologies: p.technologies,
   }));
 
-  return (
-    <main>
-      <UniversoHome
-        profile={{ ...profile, photoUrl: publicImageSrc(profile.photoUrl, "/foto") }}
-        skills={skills}
-        faqs={faqs}
-        projects={projects}
-        timeline={TIMELINE}
-        year={new Date().getFullYear()}
-      />
+  // Trajetória: vem do banco (editável em /admin/timeline). Enquanto a tabela estiver vazia, mostra a lista padrão.
+  const timeline: TimelineEntry[] =
+    timelineRows.length > 0
+      ? timelineRows
+      : TIMELINE.map((t, i) => ({
+          id: -(i + 1),
+          kind: t.kind,
+          title: t.title,
+          place: t.place,
+          period: t.period,
+          description: t.description,
+          order: i,
+        }));
 
-      {/* Buscadores e leitores de tela não enxergam o 3D: este resumo expõe o mesmo conteúdo em HTML. */}
-      <aside className="sr-only" aria-label="Resumo do portfólio">
-        <h2>Sobre {profile.name}</h2>
-        <p>{profile.headline}</p>
-        <p>{profile.bio}</p>
-        {skills.length > 0 && (
-          <>
-            <h2>Tecnologias</h2>
-            <ul>
-              {skills.map((s) => (
-                <li key={s.id}>{s.name}</li>
-              ))}
-            </ul>
-          </>
-        )}
-        {projects.length > 0 && (
-          <>
-            <h2>Projetos</h2>
-            <ul>
-              {projects.map((p) => (
-                <li key={p.id}>
-                  <strong>{p.title}</strong>: {p.description}
-                  {p.liveUrl && <a href={p.liveUrl}> ver online</a>}
-                  {p.githubUrl && <a href={p.githubUrl}> código no GitHub</a>}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        <h2>Trajetória</h2>
-        <ul>
-          {TIMELINE.map((t) => (
-            <li key={t.id}>
-              {t.title}, {t.place} ({t.period})
-            </li>
-          ))}
-        </ul>
-        {faqs.length > 0 && (
-          <>
-            <h2>Perguntas frequentes</h2>
-            <dl>
-              {faqs.map((f) => (
-                <div key={f.id}>
-                  <dt>{f.question}</dt>
-                  <dd>{f.answer}</dd>
-                </div>
-              ))}
-            </dl>
-          </>
-        )}
-      </aside>
-    </main>
+  return (
+    <EditorialHome
+      profile={{ ...profile, photoUrl: publicImageSrc(profile.photoUrl, "/foto") }}
+      skills={skills}
+      faqs={faqs}
+      projects={projects}
+      timeline={timeline}
+      year={new Date().getFullYear()}
+    />
   );
 }

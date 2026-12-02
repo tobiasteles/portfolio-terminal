@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import { getProfile } from "@/db/queries";
 import { siteUrl } from "@/lib/site";
@@ -13,11 +13,24 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 
+// Títulos
 const display = Space_Grotesk({
   subsets: ["latin"],
+  weight: ["500", "600"],
   variable: "--font-display",
   display: "swap",
 });
+
+// Corpo
+const body = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-body",
+  display: "swap",
+});
+
+// Aplica o tema salvo antes da primeira pintura (evita "flash"). Padrão: claro.
+const THEME_SCRIPT = `try{var t=localStorage.getItem("tema");document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light")}catch(e){document.documentElement.setAttribute("data-theme","light")}`;
 
 export async function generateMetadata(): Promise<Metadata> {
   const profile = await getProfile();
@@ -47,8 +60,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#040203",
-  colorScheme: "dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F5F3EE" },
+    { media: "(prefers-color-scheme: dark)", color: "#111312" },
+  ],
+  colorScheme: "light dark",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -69,7 +85,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   };
 
   return (
-    <html lang="pt-BR" className={`${mono.variable} ${display.variable}`}>
+    <html lang="pt-BR" className={`${mono.variable} ${display.variable} ${body.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         <script
           type="application/ld+json"

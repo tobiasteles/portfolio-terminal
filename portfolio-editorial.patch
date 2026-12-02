@@ -1,0 +1,3303 @@
+diff --git a/src/app/globals.css b/src/app/globals.css
+index 73316f7..e4376f1 100644
+--- a/src/app/globals.css
++++ b/src/app/globals.css
+@@ -2,6 +2,36 @@
+ @tailwind components;
+ @tailwind utilities;
+ 
++@layer base {
++  /* Design System "Editorial Técnico & Laboratório": tema claro (padrão) e escuro. */
++  :root {
++    --fundo: #F5F3EE; --superficie: #EBE7DF; --texto: #181A18; --texto-2: #4A4F4A;
++    --borda: #CFC9BC; --destaque: #3D523A; --acento: #B85D3B; --erro: #A8321F;
++    --vidro: rgba(245, 243, 238, 0.86);
++    --fundo-rgb: 245 243 238; --superficie-rgb: 235 231 223; --texto-rgb: 24 26 24; --texto-2-rgb: 74 79 74;
++    --borda-rgb: 207 201 188; --destaque-rgb: 61 82 58; --acento-rgb: 184 93 59; --erro-rgb: 168 50 31;
++  }
++  :root[data-theme="dark"] {
++    --fundo: #111312; --superficie: #191C1A; --texto: #EAE8E1; --texto-2: #9CA39A;
++    --borda: #2C312D; --destaque: #8FB388; --acento: #D97B54; --erro: #E5786B;
++    --vidro: rgba(17, 19, 18, 0.86);
++    --fundo-rgb: 17 19 18; --superficie-rgb: 25 28 26; --texto-rgb: 234 232 225; --texto-2-rgb: 156 163 154;
++    --borda-rgb: 44 49 45; --destaque-rgb: 143 179 136; --acento-rgb: 217 123 84; --erro-rgb: 229 120 107;
++  }
++
++  /* Só as páginas públicas (que usam bg-bh-void) seguem o tema; o /admin continua no terminal escuro. */
++  html:has(.bg-bh-void) { background: var(--fundo); color-scheme: light; }
++  html[data-theme="dark"]:has(.bg-bh-void) { color-scheme: dark; }
++  .font-display h1, .font-display h2, .font-display h3 {
++    font-family: var(--font-display), system-ui, sans-serif;
++    font-weight: 500; line-height: 1.12; letter-spacing: -0.025em;
++  }
++  .font-display a { @apply text-bh-amber decoration-bh-amber/40 hover:decoration-bh-amber; }
++  .font-display :focus-visible { outline-color: var(--acento); }
++  .font-display ::selection { background: var(--destaque); color: var(--fundo); }
++}
++
++
+ @layer base {
+   html {
+     background: theme("colors.term.bg");
+diff --git a/src/app/layout.tsx b/src/app/layout.tsx
+index 90fe976..9c146c5 100644
+--- a/src/app/layout.tsx
++++ b/src/app/layout.tsx
+@@ -1,5 +1,5 @@
+ import type { Metadata, Viewport } from "next";
+-import { JetBrains_Mono, Space_Grotesk } from "next/font/google";
++import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
+ import type { ReactNode } from "react";
+ import { getProfile } from "@/db/queries";
+ import { siteUrl } from "@/lib/site";
+@@ -13,12 +13,25 @@ const mono = JetBrains_Mono({
+   display: "swap",
+ });
+ 
++// Títulos
+ const display = Space_Grotesk({
+   subsets: ["latin"],
++  weight: ["500", "600"],
+   variable: "--font-display",
+   display: "swap",
+ });
+ 
++// Corpo
++const body = Plus_Jakarta_Sans({
++  subsets: ["latin"],
++  weight: ["400", "500"],
++  variable: "--font-body",
++  display: "swap",
++});
++
++// Aplica o tema salvo antes da primeira pintura (evita "flash"). Padrão: claro.
++const THEME_SCRIPT = `try{var t=localStorage.getItem("tema");document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light")}catch(e){document.documentElement.setAttribute("data-theme","light")}`;
++
+ export async function generateMetadata(): Promise<Metadata> {
+   const profile = await getProfile();
+   const title = `${profile.name} | ${profile.headline}`;
+@@ -47,8 +60,11 @@ export async function generateMetadata(): Promise<Metadata> {
+ }
+ 
+ export const viewport: Viewport = {
+-  themeColor: "#040203",
+-  colorScheme: "dark",
++  themeColor: [
++    { media: "(prefers-color-scheme: light)", color: "#F5F3EE" },
++    { media: "(prefers-color-scheme: dark)", color: "#111312" },
++  ],
++  colorScheme: "light dark",
+   width: "device-width",
+   initialScale: 1,
+   viewportFit: "cover",
+@@ -69,7 +85,10 @@ export default async function RootLayout({ children }: { children: ReactNode })
+   };
+ 
+   return (
+-    <html lang="pt-BR" className={`${mono.variable} ${display.variable}`}>
++    <html lang="pt-BR" className={`${mono.variable} ${display.variable} ${body.variable}`} suppressHydrationWarning>
++      <head>
++        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
++      </head>
+       <body>
+         <script
+           type="application/ld+json"
+diff --git a/src/app/loading.tsx b/src/app/loading.tsx
+index fe5f5b1..3492b8d 100644
+--- a/src/app/loading.tsx
++++ b/src/app/loading.tsx
+@@ -1,9 +1,9 @@
+-import { Approach } from "@/components/universo/approach";
+-
+ export default function Loading() {
+   return (
+     <main className="grid min-h-dvh place-items-center bg-bh-void font-display" aria-busy="true">
+-      <Approach label="aproximando do horizonte de eventos…" />
++      <p role="status" className="font-code text-xs uppercase tracking-[0.18em] text-bh-mute">
++        carregando…
++      </p>
+     </main>
+   );
+ }
+diff --git a/src/app/page.tsx b/src/app/page.tsx
+index 3f9409b..fca1543 100644
+--- a/src/app/page.tsx
++++ b/src/app/page.tsx
+@@ -1,5 +1,5 @@
+ import { getFaqs, getProfile, getProjects, getSkills } from "@/db/queries";
+-import { UniversoHome } from "@/components/universo/universo-home";
++import { EditorialHome } from "@/components/home/editorial-home";
+ import { projectImageSrc, publicImageSrc } from "@/lib/image-data";
+ import type { OrbitProject } from "@/lib/orbit";
+ import { TIMELINE } from "@/lib/timeline";
+@@ -27,67 +27,13 @@ export default async function HomePage() {
+   }));
+ 
+   return (
+-    <main>
+-      <UniversoHome
+-        profile={{ ...profile, photoUrl: publicImageSrc(profile.photoUrl, "/foto") }}
+-        skills={skills}
+-        faqs={faqs}
+-        projects={projects}
+-        timeline={TIMELINE}
+-        year={new Date().getFullYear()}
+-      />
+-
+-      {/* Buscadores e leitores de tela não enxergam o 3D: este resumo expõe o mesmo conteúdo em HTML. */}
+-      <aside className="sr-only" aria-label="Resumo do portfólio">
+-        <h2>Sobre {profile.name}</h2>
+-        <p>{profile.headline}</p>
+-        <p>{profile.bio}</p>
+-        {skills.length > 0 && (
+-          <>
+-            <h2>Tecnologias</h2>
+-            <ul>
+-              {skills.map((s) => (
+-                <li key={s.id}>{s.name}</li>
+-              ))}
+-            </ul>
+-          </>
+-        )}
+-        {projects.length > 0 && (
+-          <>
+-            <h2>Projetos</h2>
+-            <ul>
+-              {projects.map((p) => (
+-                <li key={p.id}>
+-                  <strong>{p.title}</strong>: {p.description}
+-                  {p.liveUrl && <a href={p.liveUrl}> ver online</a>}
+-                  {p.githubUrl && <a href={p.githubUrl}> código no GitHub</a>}
+-                </li>
+-              ))}
+-            </ul>
+-          </>
+-        )}
+-        <h2>Trajetória</h2>
+-        <ul>
+-          {TIMELINE.map((t) => (
+-            <li key={t.id}>
+-              {t.title}, {t.place} ({t.period})
+-            </li>
+-          ))}
+-        </ul>
+-        {faqs.length > 0 && (
+-          <>
+-            <h2>Perguntas frequentes</h2>
+-            <dl>
+-              {faqs.map((f) => (
+-                <div key={f.id}>
+-                  <dt>{f.question}</dt>
+-                  <dd>{f.answer}</dd>
+-                </div>
+-              ))}
+-            </dl>
+-          </>
+-        )}
+-      </aside>
+-    </main>
++    <EditorialHome
++      profile={{ ...profile, photoUrl: publicImageSrc(profile.photoUrl, "/foto") }}
++      skills={skills}
++      faqs={faqs}
++      projects={projects}
++      timeline={TIMELINE}
++      year={new Date().getFullYear()}
++    />
+   );
+ }
+diff --git a/src/components/home/editorial-home.tsx b/src/components/home/editorial-home.tsx
+new file mode 100644
+index 0000000..18dd563
+--- /dev/null
++++ b/src/components/home/editorial-home.tsx
+@@ -0,0 +1,626 @@
++"use client";
++
++import Link from "next/link";
++import { useCallback, useEffect, useRef, useState } from "react";
++import type { Faq, Profile, Skill } from "@/db/schema";
++import { SKILL_CATEGORIES, SKILL_CATEGORY_LABELS } from "@/lib/constants";
++import type { OrbitProject } from "@/lib/orbit";
++import { projectsUsing } from "@/lib/skill-match";
++import type { TimelineItem } from "@/lib/timeline";
++import { ContactForm } from "@/components/universo/contact-form";
++import { ds } from "@/components/universo/ds";
++import { GithubIcon, LinkedinIcon, MailIcon } from "@/components/universo/icons";
++import { ThemeToggle } from "@/components/universo/theme-toggle";
++
++/* ------------------------------------------------------------------ */
++/* Navegação                                                            */
++/* ------------------------------------------------------------------ */
++const NAV = [
++  { id: "sobre", label: "Sobre" },
++  { id: "tecnologias", label: "Tecnologias" },
++  { id: "projetos", label: "Projetos" },
++  { id: "trajetoria", label: "Trajetória" },
++  { id: "perguntas", label: "Perguntas" },
++  { id: "contato", label: "Contato" },
++] as const;
++type SecaoId = (typeof NAV)[number]["id"];
++
++const COORD = "15°50'S 48°03'W";
++
++type Props = {
++  profile: Profile;
++  skills: Skill[];
++  faqs: Faq[];
++  projects: OrbitProject[];
++  timeline: TimelineItem[];
++  year: number;
++};
++
++export function EditorialHome({ profile, skills, faqs, projects, timeline, year }: Props) {
++  const raiz = useRef<HTMLDivElement>(null);
++  const palco = useRef<HTMLElement>(null);
++  const ativoRef = useRef(0);
++  const ocupado = useRef(false);
++  const timers = useRef<number[]>([]);
++  const [ativo, setAtivoState] = useState(0);
++  const [menuAberto, setMenuAberto] = useState(false);
++  const [destaque, setDestaque] = useState<number | null>(null);
++
++  const setAtivo = useCallback((i: number) => {
++    ativoRef.current = i;
++    setAtivoState(i);
++  }, []);
++
++  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
++
++  // Barra fina de progresso ligada à rolagem (CSS var --p lida pela barra do cabeçalho).
++  useEffect(() => {
++    let raf = 0;
++    const atualizar = () => {
++      raf = 0;
++      const max = document.documentElement.scrollHeight - window.innerHeight;
++      raiz.current?.style.setProperty("--p", String(max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0));
++    };
++    const aoRolar = () => {
++      if (!raf) raf = requestAnimationFrame(atualizar);
++    };
++    atualizar();
++    window.addEventListener("scroll", aoRolar, { passive: true });
++    window.addEventListener("resize", aoRolar);
++    return () => {
++      window.removeEventListener("scroll", aoRolar);
++      window.removeEventListener("resize", aoRolar);
++      if (raf) cancelAnimationFrame(raf);
++    };
++  }, []);
++
++  // Scroll spy: a seção que cruza a "faixa de leitura" no meio da tela vira a ativa.
++  useEffect(() => {
++    const obs = new IntersectionObserver(
++      (entradas) =>
++        entradas.forEach((e) => {
++          if (!e.isIntersecting || ocupado.current) return;
++          const i = NAV.findIndex((n) => n.id === e.target.id);
++          if (i >= 0) setAtivo(i);
++        }),
++      { rootMargin: "-45% 0px -50% 0px" },
++    );
++    NAV.forEach((n) => {
++      const el = document.getElementById(n.id);
++      if (el) obs.observe(el);
++    });
++    return () => obs.disconnect();
++  }, [setAtivo]);
++
++  useEffect(() => {
++    const aoTeclar = (e: KeyboardEvent) => {
++      if (e.key === "Escape") setMenuAberto(false);
++    };
++    window.addEventListener("keydown", aoTeclar);
++    return () => window.removeEventListener("keydown", aoTeclar);
++  }, []);
++
++  // Clique no menu: o conteúdo atual desliza para um lado e a seção escolhida entra pelo lado oposto.
++  const irPara = useCallback(
++    (id: SecaoId | string, e?: { preventDefault: () => void }) => {
++      e?.preventDefault();
++      setMenuAberto(false);
++      const alvo = document.getElementById(id);
++      const i = NAV.findIndex((n) => n.id === id);
++      if (!alvo) return;
++      const el = palco.current;
++      const de = ativoRef.current;
++      const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
++      const pular = (comportamento: ScrollBehavior) => {
++        if (i >= 0) setAtivo(i);
++        alvo.scrollIntoView({ behavior: comportamento, block: "start" });
++        window.history.replaceState(null, "", `#${id}`);
++      };
++      if (!el || ocupado.current || reduzido || i === de || i < 0) {
++        pular(reduzido ? "auto" : "smooth");
++        return;
++      }
++      const dir = i > de ? 1 : -1;
++      const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
++      const trans = `translate 320ms ${ease}, opacity 320ms ${ease}`;
++      ocupado.current = true;
++      el.style.transition = trans;
++      el.style.translate = `${-dir * 100}% 0`;
++      el.style.opacity = "0";
++      timers.current.push(
++        window.setTimeout(() => {
++          pular("instant");
++          el.style.transition = "none";
++          el.style.translate = `${dir * 100}% 0`;
++          void el.offsetWidth; // registra a posição de entrada antes de animar
++          el.style.transition = trans;
++          el.style.translate = "0 0";
++          el.style.opacity = "1";
++          timers.current.push(
++            window.setTimeout(() => {
++              el.style.transition = "";
++              el.style.translate = "";
++              el.style.opacity = "";
++              ocupado.current = false;
++            }, 340),
++          );
++        }, 320),
++      );
++    },
++    [setAtivo],
++  );
++
++  // De uma tecnologia para o projeto em que ela aparece.
++  const abrirProjeto = (id: number) => {
++    const card = document.getElementById(`projeto-${id}`);
++    if (!card) return;
++    setDestaque(id);
++    card.scrollIntoView({ behavior: "smooth", block: "center" });
++    timers.current.push(window.setTimeout(() => setDestaque(null), 2500));
++  };
++
++  return (
++    <div ref={raiz} className="min-h-dvh overflow-x-clip bg-bh-void font-display text-bh-text">
++      <a
++        href="#conteudo"
++        className="absolute -left-[999px] z-[100] bg-bh-amber px-4 py-2 font-code text-sm text-bh-void focus:left-2 focus:top-2"
++      >
++        Pular para o conteúdo
++      </a>
++
++      {/* Cabeçalho fixo com desfoque; a barra de 2px no topo acompanha a rolagem */}
++      <header className="sticky top-0 z-50 h-14 border-b border-bh-line bg-[var(--vidro)] backdrop-blur-[8px]">
++        <div
++          aria-hidden="true"
++          className="absolute left-0 top-0 h-[2px] w-full origin-left bg-bh-ember"
++          style={{ transform: "scaleX(var(--p, 0))" }}
++        />
++        <div className="mx-auto flex h-full w-[min(1120px,100%-2.5rem)] items-center gap-2">
++          <a
++            href="#sobre"
++            onClick={(e) => irPara("sobre", e)}
++            aria-label="Ir para o início"
++            className="mr-auto font-code text-base font-bold text-bh-flare no-underline"
++          >
++            {profile.name}
++          </a>
++
++          <nav
++            id="menu"
++            aria-label="Navegação principal"
++            className={`${
++              menuAberto ? "flex" : "hidden"
++            } absolute left-0 right-0 top-full flex-col border-b border-bh-line bg-bh-void px-5 pb-4 pt-2 md:static md:flex md:flex-row md:border-0 md:bg-transparent md:p-0`}
++          >
++            {NAV.map((n, i) => (
++              <a
++                key={n.id}
++                href={`#${n.id}`}
++                onClick={(e) => irPara(n.id, e)}
++                aria-current={i === ativo ? "true" : undefined}
++                className={`border-b px-3 py-3 font-code text-[13px] no-underline transition md:py-1.5 ${
++                  i === ativo
++                    ? "border-bh-ember text-bh-amber"
++                    : "border-bh-line text-bh-mute hover:text-bh-flare md:border-transparent"
++                }`}
++              >
++                {n.label}
++              </a>
++            ))}
++          </nav>
++
++          <ThemeToggle />
++
++          <button
++            type="button"
++            onClick={() => setMenuAberto((v) => !v)}
++            aria-label={menuAberto ? "Fechar menu" : "Abrir menu"}
++            aria-expanded={menuAberto}
++            aria-controls="menu"
++            className="grid h-8 w-8 place-items-center border border-bh-line text-bh-flare md:hidden"
++          >
++            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
++              {menuAberto ? <path d="M5 5l14 14M19 5L5 19" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
++            </svg>
++          </button>
++        </div>
++      </header>
++
++      <main id="conteudo" ref={palco}>
++        {/* ===== 01 // SOBRE ===== */}
++        <section id="sobre" aria-labelledby="t-sobre" className="scroll-mt-14 py-16 sm:py-20">
++          <div className="mx-auto w-[min(1120px,100%-2.5rem)]">
++            <Rotulo>01 // SOBRE</Rotulo>
++            <div className="grid gap-10 md:grid-cols-12">
++              <div className="md:col-span-7">
++                <h1 id="t-sobre" className="mb-3 text-4xl sm:text-6xl">
++                  {profile.name}
++                </h1>
++                <p className="mb-6 max-w-xl font-code text-sm text-bh-amber sm:text-base">
++                  {profile.headline}
++                  {profile.location ? ` · ${profile.location}` : ""}
++                </p>
++                <p className="max-w-[64ch] whitespace-pre-line leading-relaxed text-bh-text/90">{profile.bio}</p>
++
++                <dl className="my-6 border-t border-bh-line">
++                  <Linha rotulo="Nome" valor={profile.name} />
++                  {profile.location && <Linha rotulo="Local" valor={profile.location} />}
++                  <Linha rotulo="Coord." valor={COORD} />
++                </dl>
++
++                <div className="flex flex-wrap items-center gap-2">
++                  {profile.resumeUrl && (
++                    <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer" className={ds.btnPrimary}>
++                      Baixar currículo
++                    </a>
++                  )}
++                  <a href="#projetos" onClick={(e) => irPara("projetos", e)} className={ds.btnGhost}>
++                    Ver projetos
++                  </a>
++                  <a href="#contato" onClick={(e) => irPara("contato", e)} className={ds.btnGhost}>
++                    Falar comigo
++                  </a>
++                  <SocialLinks profile={profile} />
++                </div>
++              </div>
++
++              <div className="md:col-span-5">
++                <Portrait profile={profile} />
++              </div>
++            </div>
++          </div>
++        </section>
++
++        {/* ===== 02 // TECNOLOGIAS ===== */}
++        <Secao id="tecnologias" rotulo="02 // TECNOLOGIAS" titulo="Tecnologias">
++          <SkillsPanel skills={skills} projects={projects} year={year} onOpenProject={abrirProjeto} />
++        </Secao>
++
++        {/* ===== 03 // PROJETOS ===== */}
++        <Secao id="projetos" rotulo="03 // PROJETOS" titulo="Projetos">
++          {projects.length === 0 ? (
++            <p className="text-bh-mute">Nenhum projeto cadastrado ainda.</p>
++          ) : (
++            <div className="grid gap-5 md:grid-cols-12">
++              {projects.map((p, i) => (
++                <ProjectCard key={p.id} project={p} indice={i} destacado={destaque === p.id} />
++              ))}
++            </div>
++          )}
++        </Secao>
++
++        {/* ===== 04 // TRAJETÓRIA ===== */}
++        <Secao id="trajetoria" rotulo="04 // TRAJETÓRIA" titulo="Trajetória">
++          <ol className="border-t border-bh-line">
++            {timeline.map((t) => (
++              <li key={t.id} className="grid gap-1 border-b border-bh-line py-4 sm:grid-cols-[11rem_1fr] sm:gap-6">
++                <span className="font-code text-sm text-bh-ember">{t.period}</span>
++                <div>
++                  <h3 className="mb-1 text-lg">{t.title}</h3>
++                  <p className="font-code text-xs text-bh-mute">
++                    {t.place} · {t.kind}
++                  </p>
++                  <p className="mt-2 max-w-[64ch] text-sm leading-relaxed text-bh-text/90">{t.description}</p>
++                </div>
++              </li>
++            ))}
++          </ol>
++        </Secao>
++
++        {/* ===== 05 // PERGUNTAS ===== */}
++        <Secao id="perguntas" rotulo="05 // PERGUNTAS" titulo="Perguntas frequentes">
++          <div className="max-w-3xl">
++            <FaqPanel faqs={faqs} />
++          </div>
++        </Secao>
++
++        {/* ===== 06 // CONTATO ===== */}
++        <Secao id="contato" rotulo="06 // CONTATO" titulo="Vamos conversar">
++          <div className="grid gap-10 md:grid-cols-2">
++            <div>
++              <dl className="border-t border-bh-line">
++                {profile.location && <Linha rotulo="Local" valor={profile.location} />}
++                {profile.githubUrl && (
++                  <Linha
++                    rotulo="GitHub"
++                    valor={
++                      <a href={profile.githubUrl} target="_blank" rel="noopener noreferrer">
++                        {profile.githubUrl.replace(/^https?:\/\//, "")}
++                      </a>
++                    }
++                  />
++                )}
++                {profile.linkedinUrl && (
++                  <Linha
++                    rotulo="LinkedIn"
++                    valor={
++                      <a href={profile.linkedinUrl} target="_blank" rel="noopener noreferrer">
++                        {profile.linkedinUrl.replace(/^https?:\/\//, "")}
++                      </a>
++                    }
++                  />
++                )}
++                {profile.email && <Linha rotulo="E-mail" valor={<a href={`mailto:${profile.email}`}>{profile.email}</a>} />}
++              </dl>
++              <div className="mt-4">
++                <SocialLinks profile={profile} />
++              </div>
++            </div>
++            <ContactForm />
++          </div>
++        </Secao>
++      </main>
++
++      <footer className="border-t border-bh-line py-6">
++        <div className="mx-auto flex w-[min(1120px,100%-2.5rem)] flex-wrap items-center justify-between gap-2 font-code text-xs text-bh-mute">
++          <span>
++            © {year} {profile.name} ·{" "}
++            <Link href="/privacidade" className="no-underline hover:text-bh-flare">
++              privacidade
++            </Link>{" "}
++            ·{" "}
++            <Link href="/termos" className="no-underline hover:text-bh-flare">
++              termos
++            </Link>
++          </span>
++          <span>{COORD}</span>
++        </div>
++      </footer>
++    </div>
++  );
++}
++
++/* ------------------------------------------------------------------ */
++/* Peças                                                                */
++/* ------------------------------------------------------------------ */
++function Rotulo({ children }: { children: string }) {
++  return (
++    <p className="mb-6 inline-block border border-bh-ember px-2.5 py-0.5 font-code text-[13px] tracking-[0.06em] text-bh-ember">
++      {children}
++    </p>
++  );
++}
++
++function Secao({
++  id,
++  rotulo,
++  titulo,
++  children,
++}: {
++  id: SecaoId;
++  rotulo: string;
++  titulo: string;
++  children: React.ReactNode;
++}) {
++  return (
++    <section id={id} aria-labelledby={`t-${id}`} className="scroll-mt-14 border-t border-bh-line py-16 sm:py-20">
++      <div className="mx-auto w-[min(1120px,100%-2.5rem)]">
++        <Rotulo>{rotulo}</Rotulo>
++        <h2 id={`t-${id}`} className="mb-8 text-3xl sm:text-4xl">
++          {titulo}
++        </h2>
++        {children}
++      </div>
++    </section>
++  );
++}
++
++function Linha({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
++  return (
++    <div className="grid grid-cols-[6rem_1fr] gap-4 border-b border-bh-line py-2.5">
++      <dt className="font-code text-xs text-bh-mute">{rotulo}</dt>
++      <dd className="m-0 [overflow-wrap:anywhere]">{valor}</dd>
++    </div>
++  );
++}
++
++function SocialLinks({ profile }: { profile: Profile }) {
++  const cls = "flex h-9 w-9 items-center justify-center text-bh-mute no-underline transition hover:text-bh-flare";
++  return (
++    <span className="flex items-center">
++      {profile.githubUrl && (
++        <a href={profile.githubUrl} target="_blank" rel="noopener noreferrer" aria-label="GitHub" className={cls}>
++          <GithubIcon />
++        </a>
++      )}
++      {profile.linkedinUrl && (
++        <a href={profile.linkedinUrl} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" className={cls}>
++          <LinkedinIcon />
++        </a>
++      )}
++      {profile.email && (
++        <a href={`mailto:${profile.email}`} aria-label="Enviar e-mail" className={cls}>
++          <MailIcon />
++        </a>
++      )}
++    </span>
++  );
++}
++
++/** Retrato: a foto enviada pelo admin; se falhar, o retrato em ASCII; sem nada, as iniciais. */
++function Portrait({ profile }: { profile: Profile }) {
++  const [failed, setFailed] = useState(false);
++  const src = profile.photoUrl || "/foto.jpg";
++  const initials = profile.name
++    .split(" ")
++    .filter(Boolean)
++    .slice(0, 2)
++    .map((w) => w[0])
++    .join("");
++
++  return (
++    <figure className="m-0 border border-bh-line bg-bh-surface p-4">
++      <div className="grid aspect-[4/5] w-full place-items-center overflow-hidden border border-bh-line bg-bh-void">
++        {!failed ? (
++          // eslint-disable-next-line @next/next/no-img-element
++          <img
++            src={src}
++            alt={`Foto de ${profile.name}`}
++            className="h-full w-full object-cover"
++            onError={() => setFailed(true)}
++          />
++        ) : profile.photoAscii ? (
++          <pre
++            aria-label={`Retrato de ${profile.name} em ASCII`}
++            className="overflow-hidden whitespace-pre font-code text-[3px] leading-[3px] text-bh-amber"
++          >
++            {profile.photoAscii}
++          </pre>
++        ) : (
++          <span className="text-5xl font-medium text-bh-amber">{initials}</span>
++        )}
++      </div>
++      <figcaption className="mt-3 font-code text-xs text-bh-mute">Fig. 1 — {profile.name}</figcaption>
++    </figure>
++  );
++}
++
++function sinceLabel(since: number, year: number) {
++  const y = year - since;
++  const span = y <= 0 ? "menos de 1 ano" : y === 1 ? "1 ano" : `${y} anos`;
++  return `desde ${since} · ${span}`;
++}
++
++function SkillsPanel({
++  skills,
++  projects,
++  year,
++  onOpenProject,
++}: {
++  skills: Skill[];
++  projects: OrbitProject[];
++  year: number;
++  onOpenProject: (id: number) => void;
++}) {
++  if (skills.length === 0) return <p className="text-bh-mute">Nenhuma tecnologia cadastrada ainda.</p>;
++  return (
++    <div>
++      <p className="mb-6 max-w-[64ch] font-code text-xs leading-relaxed text-bh-mute">
++        em vez de porcentagem: desde quando eu uso cada tecnologia e os projetos em que ela aparece. Toque num projeto para ir até ele.
++      </p>
++      <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
++        {SKILL_CATEGORIES.map((category) => {
++          const items = skills
++            .filter((s) => s.category === category)
++            .map((skill) => ({ skill, used: projectsUsing(skill.name, projects) }))
++            .sort(
++              (a, b) =>
++                b.used.length - a.used.length ||
++                (a.skill.since ?? 9999) - (b.skill.since ?? 9999) ||
++                b.skill.level - a.skill.level,
++            );
++          if (items.length === 0) return null;
++          return (
++            <section key={category}>
++              <h3 className="mb-3 font-code text-sm font-normal tracking-normal text-bh-amber">
++                {SKILL_CATEGORY_LABELS[category]}
++              </h3>
++              <ul className="space-y-3">
++                {items.map(({ skill, used }) => (
++                  <li key={skill.id} className="border-b border-bh-line pb-3">
++                    <div className="flex items-baseline justify-between gap-3">
++                      <span>{skill.name}</span>
++                      {skill.since && (
++                        <span className="shrink-0 font-code text-xs text-bh-ember">{sinceLabel(skill.since, year)}</span>
++                      )}
++                    </div>
++                    <p className="mt-0.5 font-code text-xs text-bh-mute">
++                      {used.length === 0
++                        ? "sem projeto cadastrado"
++                        : `usada em ${used.length} ${used.length === 1 ? "projeto" : "projetos"}`}
++                    </p>
++                    {used.length > 0 && (
++                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
++                        {used.map((p) => (
++                          <li key={p.id}>
++                            <button
++                              type="button"
++                              onClick={() => onOpenProject(p.id)}
++                              className="border border-bh-line px-2.5 py-0.5 font-code text-xs text-bh-text transition hover:border-bh-ember hover:text-bh-flare"
++                            >
++                              {p.title}
++                            </button>
++                          </li>
++                        ))}
++                      </ul>
++                    )}
++                  </li>
++                ))}
++              </ul>
++            </section>
++          );
++        })}
++      </div>
++    </div>
++  );
++}
++
++/** Grade editorial assimétrica 7/5 · 5/7 (12 colunas). */
++function ProjectCard({ project, indice, destacado }: { project: OrbitProject; indice: number; destacado: boolean }) {
++  const [imgFailed, setImgFailed] = useState(false);
++  const larga = indice % 4 === 0 || indice % 4 === 3;
++  return (
++    <article
++      id={`projeto-${project.id}`}
++      className={`scroll-mt-20 border bg-bh-surface p-6 transition-colors ${
++        destacado ? "border-bh-amber" : "border-bh-line hover:border-bh-amber"
++      } ${larga ? "md:col-span-7" : "md:col-span-5"}`}
++    >
++      <p className="font-code text-xs text-bh-mute">P.{String(indice + 1).padStart(2, "0")}</p>
++      {project.imageUrl && !imgFailed && (
++        // eslint-disable-next-line @next/next/no-img-element
++        <img
++          src={project.imageUrl}
++          alt={`Imagem do projeto ${project.title}`}
++          loading="lazy"
++          onError={() => setImgFailed(true)}
++          className="mt-3 h-auto max-h-60 w-full border border-bh-line bg-bh-void/50 object-contain"
++        />
++      )}
++      <h3 className="mb-3 mt-3 text-xl">{project.title}</h3>
++      <p className="whitespace-pre-line text-sm leading-relaxed text-bh-text/90">{project.description}</p>
++      {project.technologies.length > 0 && (
++        <ul className="mt-4 flex flex-wrap gap-1.5">
++          {project.technologies.map((t) => (
++            <li key={t} className={ds.tag}>
++              {t}
++            </li>
++          ))}
++        </ul>
++      )}
++      {(project.liveUrl || project.githubUrl) && (
++        <div className="mt-5 flex flex-wrap gap-2">
++          {project.liveUrl && (
++            <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className={ds.btnPrimary}>
++              Ver online
++            </a>
++          )}
++          {project.githubUrl && (
++            <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className={ds.btnGhost}>
++              Código no GitHub
++            </a>
++          )}
++        </div>
++      )}
++    </article>
++  );
++}
++
++function FaqPanel({ faqs }: { faqs: Faq[] }) {
++  if (faqs.length === 0) return <p className="text-bh-mute">Nenhuma pergunta cadastrada ainda.</p>;
++  return (
++    <div className="divide-y divide-bh-line border-y border-bh-line">
++      {faqs.map((f) => (
++        <details key={f.id} className="group py-3">
++          <summary className="flex cursor-pointer list-none items-start justify-between gap-3 text-bh-flare marker:hidden">
++            <span>{f.question}</span>
++            <span aria-hidden className="font-code text-bh-ember transition group-open:rotate-45">
++              +
++            </span>
++          </summary>
++          <p className="mt-2 whitespace-pre-line text-bh-text/85">{f.answer}</p>
++        </details>
++      ))}
++    </div>
++  );
++}
+diff --git a/src/components/universo/ambient-sound.ts b/src/components/universo/ambient-sound.ts
+deleted file mode 100644
+index 5e43785..0000000
+--- a/src/components/universo/ambient-sound.ts
++++ /dev/null
+@@ -1,138 +0,0 @@
+-"use client";
+-
+-import { useCallback, useEffect, useRef, useState } from "react";
+-
+-type Engine = { ctx: AudioContext; master: GainNode; stop: () => void };
+-
+-/** Cria um "drone" grave e lento, feito na hora com o WebAudio (sem arquivo de áudio). */
+-function createEngine(): Engine | null {
+-  const AC: typeof AudioContext | undefined =
+-    window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+-  if (!AC) return null;
+-
+-  const ctx = new AC();
+-  const master = ctx.createGain();
+-  master.gain.value = 0;
+-  master.connect(ctx.destination);
+-
+-  const filter = ctx.createBiquadFilter();
+-  filter.type = "lowpass";
+-  filter.frequency.value = 520;
+-  filter.Q.value = 0.6;
+-  filter.connect(master);
+-
+-  // eco longo, para o som parecer um espaço grande
+-  const delay = ctx.createDelay(1.5);
+-  delay.delayTime.value = 0.9;
+-  const feedback = ctx.createGain();
+-  feedback.gain.value = 0.45;
+-  filter.connect(delay);
+-  delay.connect(feedback);
+-  feedback.connect(delay);
+-  delay.connect(master);
+-
+-  const stoppable: (OscillatorNode | AudioBufferSourceNode)[] = [];
+-
+-  // acorde lento em lá menor (A1, E2, A2, C3, E3), com cada nota "respirando" no seu ritmo
+-  [55, 82.41, 110, 130.81, 164.81].forEach((freq, i) => {
+-    [-4, 4].forEach((cents) => {
+-      const osc = ctx.createOscillator();
+-      osc.type = i % 2 === 0 ? "sine" : "triangle";
+-      osc.frequency.value = freq;
+-      osc.detune.value = cents;
+-
+-      const gain = ctx.createGain();
+-      gain.gain.value = 0.16 / (1 + i * 0.35);
+-
+-      const lfo = ctx.createOscillator();
+-      lfo.frequency.value = 0.03 + i * 0.017;
+-      const lfoGain = ctx.createGain();
+-      lfoGain.gain.value = gain.gain.value * 0.8;
+-      lfo.connect(lfoGain);
+-      lfoGain.connect(gain.gain);
+-
+-      osc.connect(gain);
+-      gain.connect(filter);
+-      osc.start();
+-      lfo.start();
+-      stoppable.push(osc, lfo);
+-    });
+-  });
+-
+-  // o filtro abre e fecha devagar
+-  const filterLfo = ctx.createOscillator();
+-  filterLfo.frequency.value = 0.04;
+-  const filterLfoGain = ctx.createGain();
+-  filterLfoGain.gain.value = 170;
+-  filterLfo.connect(filterLfoGain);
+-  filterLfoGain.connect(filter.frequency);
+-  filterLfo.start();
+-  stoppable.push(filterLfo);
+-
+-  // sopro bem baixinho
+-  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+-  const data = buffer.getChannelData(0);
+-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+-  const noise = ctx.createBufferSource();
+-  noise.buffer = buffer;
+-  noise.loop = true;
+-  const noiseFilter = ctx.createBiquadFilter();
+-  noiseFilter.type = "lowpass";
+-  noiseFilter.frequency.value = 260;
+-  const noiseGain = ctx.createGain();
+-  noiseGain.gain.value = 0.018;
+-  noise.connect(noiseFilter);
+-  noiseFilter.connect(noiseGain);
+-  noiseGain.connect(master);
+-  noise.start();
+-  stoppable.push(noise);
+-
+-  master.gain.setValueAtTime(0, ctx.currentTime);
+-  master.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 2.5); // volume final: bem baixo
+-
+-  return {
+-    ctx,
+-    master,
+-    stop: () => {
+-      const now = ctx.currentTime;
+-      master.gain.cancelScheduledValues(now);
+-      master.gain.setValueAtTime(master.gain.value, now);
+-      master.gain.linearRampToValueAtTime(0, now + 0.8);
+-      window.setTimeout(() => {
+-        stoppable.forEach((n) => {
+-          try {
+-            n.stop();
+-          } catch {}
+-        });
+-        void ctx.close();
+-      }, 900);
+-    },
+-  };
+-}
+-
+-/** Trilha ambiente: começa desligada; só toca depois de um clique (regra dos navegadores). */
+-export function useAmbientSound() {
+-  const [on, setOn] = useState(false);
+-  const engine = useRef<Engine | null>(null);
+-
+-  const toggle = useCallback(() => {
+-    if (engine.current) {
+-      engine.current.stop();
+-      engine.current = null;
+-      setOn(false);
+-      return;
+-    }
+-    engine.current = createEngine();
+-    setOn(engine.current !== null);
+-  }, []);
+-
+-  useEffect(
+-    () => () => {
+-      engine.current?.stop();
+-      engine.current = null;
+-    },
+-    [],
+-  );
+-
+-  return { on, toggle };
+-}
+diff --git a/src/components/universo/approach.tsx b/src/components/universo/approach.tsx
+deleted file mode 100644
+index 8680952..0000000
+--- a/src/components/universo/approach.tsx
++++ /dev/null
+@@ -1,14 +0,0 @@
+-/** Tela de carregando: um buraco negro que cresce, como quem se aproxima dele. Funciona sem JavaScript. */
+-export function Approach({ label = "aproximando…" }: { label?: string }) {
+-  return (
+-    <div className="grid place-items-center" role="status" aria-live="polite">
+-      <div aria-hidden="true" className="relative h-40 w-40">
+-        <div className="absolute inset-0 animate-approach motion-reduce:animate-none">
+-          <div className="absolute left-1/2 top-1/2 h-[26%] w-full -translate-x-1/2 -translate-y-1/2 -rotate-[20deg] rounded-[50%] bg-[radial-gradient(ellipse_closest-side,#fff1c2_0%,#ffb454_28%,#ff5a1a_58%,transparent_100%)]" />
+-          <div className="absolute left-1/2 top-1/2 h-[36%] w-[36%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-black shadow-[0_0_0_2px_#ffe9b8,0_0_40px_8px_rgba(255,122,26,0.55)]" />
+-        </div>
+-      </div>
+-      <p className="mt-8 font-code text-[11px] uppercase tracking-[0.18em] text-bh-mute">{label}</p>
+-    </div>
+-  );
+-}
+diff --git a/src/components/universo/black-hole-scene.tsx b/src/components/universo/black-hole-scene.tsx
+deleted file mode 100644
+index 6226b84..0000000
+--- a/src/components/universo/black-hole-scene.tsx
++++ /dev/null
+@@ -1,815 +0,0 @@
+-"use client";
+-
+-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+-import { Html, OrbitControls, Sparkles, Stars } from "@react-three/drei";
+-import * as THREE from "three";
+-import { KEPLER_ORBITS, keplerPeriod, keplerPosition, type KeplerOrbit } from "@/lib/kepler";
+-
+-/* ------------------------------------------------------------------ */
+-/* Medidas da cena                                                      */
+-/* ------------------------------------------------------------------ */
+-// A sombra do buraco negro tem raio 1 na cena. No shader, a unidade é o raio de Schwarzschild (rs),
+-// e a sombra aparente mede ~2,6 rs. Por isso 1 rs = 1 / 2,6 ≈ 0,385 unidades da cena (SCALE).
+-const HORIZON = 1;
+-const SCALE = 0.385;
+-const LENS_HALF = 8.2; // metade do lado do quadrado onde o shader desenha o buraco negro
+-// Disco inclinado: abre a elipse para ele parecer mais redondo, e a diagonal lembra o Gargantua.
+-const TILT: [number, number, number] = [0.26, 0, 0.35];
+-const DISK_EULER = new THREE.Euler(...TILT);
+-// Os planetas giram num plano ainda mais aberto, para as órbitas não virarem uma linha.
+-const ORBIT_TILT: [number, number, number] = [0.5, 0, 0.35];
+-const WARM_COLORS = ["#ffb454", "#ff6a3d", "#ffe9b8", "#ff8f5a", "#ffc978"];
+-const COOL_COLORS = ["#8fb4ff", "#7de0c6", "#c99bff", "#9fd3ff"];
+-
+-/** Um planeta: um projeto ou um marco da trajetória. Com `imageUrl`, a imagem vira a "pele" do planeta. */
+-export type OrbitItem = { key: string; label: string; imageUrl: string | null };
+-export type OrbitStyle = "projects" | "timeline";
+-
+-const STYLES = {
+-  // projetos em destaque: órbitas elípticas de Kepler (os raios daqui só valem para o tipo "circular")
+-  projects: { radii: [7.6, 8.6, 9.6], colors: WARM_COLORS, ring: "#ff9a4d", speed: 0.07 },
+-  // trajetória: anéis frios e separados, giram para o outro lado
+-  timeline: { radii: [7.9, 9.3], colors: COOL_COLORS, ring: "#8fb4ff", speed: -0.045 },
+-} as const;
+-
+-/* ------------------------------------------------------------------ */
+-/* Lente gravitacional (GLSL)                                           */
+-/* Cada pixel dispara um raio de luz que é curvado pela gravidade do     */
+-/* buraco negro. Se o raio cruza o disco de acreção, pega a cor dele;    */
+-/* se cai no horizonte, fica preto. É daí que sai o anel de luz em volta. */
+-/* ------------------------------------------------------------------ */
+-const LENS_VERT = /* glsl */ `
+-varying vec2 vP;
+-void main(){
+-  vP = position.xy;
+-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+-}
+-`;
+-
+-const LENS_FRAG = /* glsl */ `
+-uniform float uTime;
+-uniform float uScale;
+-uniform float uDist;
+-uniform float uStepScale;
+-uniform int uSteps;
+-uniform mat3 uR;      // câmera -> espaço do disco
+-varying vec2 vP;
+-
+-const float RIN = 3.0;    // borda interna do disco (3 rs)
+-const float ROUT = 18.0;  // borda externa
+-
+-float hash3(vec3 p){
+-  p = fract(p * 0.3183099 + 0.1);
+-  p *= 17.0;
+-  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+-}
+-float noise3(vec3 x){
+-  vec3 i = floor(x), f = fract(x);
+-  f = f * f * (3.0 - 2.0 * f);
+-  return mix(
+-    mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+-    mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y),
+-    f.z);
+-}
+-float fbm3(vec3 p){
+-  float v = 0.0, a = 0.5;
+-  for (int i = 0; i < 4; i++) { v += a * noise3(p); p = p * 2.02 + vec3(3.1, 1.7, 5.3); a *= 0.5; }
+-  return v;
+-}
+-
+-// Emissão do disco num ponto 'hit' (espaço do disco, y = 0). 'dir' é a direção em que a luz viaja.
+-vec4 diskSample(vec3 hit, vec3 dir){
+-  float r = length(hit.xz);
+-  if (r < RIN || r > ROUT) return vec4(0.0);
+-
+-  // Rotação diferencial (Kepler): perto do buraco gira bem mais rápido que longe.
+-  float omega = 3.4 * pow(r, -1.5);
+-  float a = atan(hit.z, hit.x) + omega * uTime;
+-
+-  // O ruído usa cos/sin do ângulo para não ter emenda; o raio vira anéis de gás.
+-  vec3 q = vec3(cos(a) * 2.6, sin(a) * 2.6, r * 0.85);
+-  float n = fbm3(q);
+-  float lanes = 0.88 + 0.12 * sin(r * 7.0 + n * 8.0);
+-  float dens = (0.75 + 0.9 * n) * lanes;
+-
+-  // Temperatura: branco-dourado por dentro, laranja no meio, vermelho nas bordas.
+-  float t = pow(RIN / r, 0.75);
+-  vec3 col = mix(vec3(0.85, 0.10, 0.02), vec3(1.0, 0.52, 0.08), smoothstep(0.25, 0.5, t));
+-  col = mix(col, vec3(1.0, 0.93, 0.68), smoothstep(0.5, 0.95, t));
+-
+-  // Efeito Doppler: o lado que vem na nossa direção brilha muito mais.
+-  vec3 vTan = normalize(vec3(hit.z, 0.0, -hit.x));
+-  float beta = 0.8 * sqrt(0.5 / max(r - 1.0, 0.5));
+-  float g = sqrt(1.0 - beta * beta) / (1.0 - beta * dot(vTan, -dir));
+-  float beam = pow(clamp(g, 0.3, 2.0), 2.2);
+-
+-  float edge = smoothstep(RIN, RIN + 0.5, r) * (1.0 - smoothstep(ROUT - 6.0, ROUT, r));
+-  float lum = (t * t * 7.0 + 0.35) * dens * beam * sqrt(max(1.0 - 1.0 / r, 0.0));
+-  float alpha = edge * clamp(0.45 + dens * 0.75, 0.0, 0.96);
+-  return vec4(col * lum, alpha);
+-}
+-
+-void main(){
+-  // Raio saindo da câmera (no espaço da câmera) passando por este pixel.
+-  vec3 dir = normalize(uR * normalize(vec3(vP, -uDist)));
+-  vec3 pos = uR * vec3(0.0, 0.0, uDist) / uScale;
+-
+-  float h2 = dot(cross(pos, dir), cross(pos, dir));
+-  vec3 vel = dir;
+-  vec3 acc = vec3(0.0);
+-  float accA = 0.0;
+-  float rmin = 1000.0;
+-  bool captured = false;
+-
+-  for (int i = 0; i < 160; i++) {
+-    if (i >= uSteps) break;
+-    float r2 = dot(pos, pos);
+-    float r = sqrt(r2);
+-    rmin = min(rmin, r);
+-    if (r < 1.0) { captured = true; break; }
+-    if (r > 25.0 && dot(pos, vel) > 0.0) break;
+-
+-    float dt = max(0.05, 0.1 * (r - 0.9)) * uStepScale;
+-    vel += (-1.5 * h2 * pos / (r2 * r2 * r)) * dt;   // a gravidade curva a trajetória da luz
+-    vec3 np = pos + vel * dt;
+-
+-    if (pos.y * np.y < 0.0) {                         // cruzou o plano do disco
+-      float f = pos.y / (pos.y - np.y);
+-      vec4 d = diskSample(mix(pos, np, f), normalize(vel));
+-      acc += (1.0 - accA) * d.rgb * d.a;
+-      accA += (1.0 - accA) * d.a;
+-    }
+-    pos = np;
+-  }
+-
+-  // Anel de fótons: luz que quase ficou presa orbitando o buraco, fina e branca.
+-  if (!captured) {
+-    float ring = exp(-pow((rmin - 1.58) / 0.05, 2.0));
+-    acc += (1.0 - accA) * vec3(1.0, 0.94, 0.78) * ring * 1.5;
+-  }
+-
+-  vec3 col = 1.0 - exp(-acc * 1.5);
+-  float alpha = captured ? 1.0 : accA;
+-  gl_FragColor = vec4(col, alpha);
+-}
+-`;
+-
+-/** Mantém o conteúdo sempre de frente para a câmera. */
+-function Facing({ children }: { children: ReactNode }) {
+-  const ref = useRef<THREE.Group>(null);
+-  useFrame(({ camera }) => {
+-    ref.current?.quaternion.copy(camera.quaternion);
+-  });
+-  return <group ref={ref}>{children}</group>;
+-}
+-
+-function BlackHoleLens({ reduced, lite }: { reduced: boolean; lite: boolean }) {
+-  const uniforms = useMemo(
+-    () => ({
+-      uTime: { value: 0 },
+-      uScale: { value: SCALE },
+-      uDist: { value: 15 },
+-      uStepScale: { value: lite ? 1.35 : 1 },
+-      uSteps: { value: lite ? 90 : 140 },
+-      uR: { value: new THREE.Matrix3() },
+-    }),
+-    [lite],
+-  );
+-  const tmp = useMemo(
+-    () => ({
+-      m4: new THREE.Matrix4(),
+-      cam: new THREE.Matrix3(),
+-      disk: new THREE.Matrix3(),
+-      tilt: new THREE.Matrix3(),
+-      euler: new THREE.Euler(),
+-      mx: 0,
+-      my: 0,
+-    }),
+-    [],
+-  );
+-
+-  useFrame(({ camera, pointer }, dt) => {
+-    if (!reduced) uniforms.uTime.value += Math.min(dt, 0.05);
+-    uniforms.uDist.value = camera.position.length();
+-    // R leva um vetor do espaço da câmera para o espaço do disco (que está inclinado).
+-    tmp.cam.setFromMatrix4(tmp.m4.makeRotationFromQuaternion(camera.quaternion));
+-    tmp.disk.setFromMatrix4(tmp.m4.makeRotationFromEuler(DISK_EULER));
+-    uniforms.uR.value.copy(tmp.disk).transpose().multiply(tmp.cam);
+-
+-    // A luz reage ao mouse: o disco e o anel de luz inclinam de leve para onde o cursor está.
+-    if (!reduced) {
+-      tmp.mx += (pointer.x - tmp.mx) * 0.05;
+-      tmp.my += (pointer.y - tmp.my) * 0.05;
+-      tmp.euler.set(-tmp.my * 0.1, tmp.mx * 0.14, 0);
+-      tmp.tilt.setFromMatrix4(tmp.m4.makeRotationFromEuler(tmp.euler));
+-      uniforms.uR.value.premultiply(tmp.tilt);
+-    }
+-  });
+-
+-  return (
+-    <Facing>
+-      <mesh renderOrder={10}>
+-        <planeGeometry args={[LENS_HALF * 2, LENS_HALF * 2]} />
+-        <shaderMaterial
+-          vertexShader={LENS_VERT}
+-          fragmentShader={LENS_FRAG}
+-          uniforms={uniforms}
+-          transparent
+-          depthWrite={false}
+-          blending={THREE.CustomBlending}
+-          blendSrc={THREE.OneFactor}
+-          blendDst={THREE.OneMinusSrcAlphaFactor}
+-        />
+-      </mesh>
+-    </Facing>
+-  );
+-}
+-
+-const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+-const easeOutBack = (t: number) => {
+-  const c1 = 1.70158;
+-  const c3 = c1 + 1;
+-  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+-};
+-// Gira a esfera para o centro da imagem ficar sempre virado para a câmera.
+-const FACE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
+-
+-/**
+- * Carrega a imagem do projeto como textura (ela vem do próprio site, então não há problema de CORS).
+- * A imagem é recortada em quadrado no centro só para caber no planeta; a imagem inteira aparece no cartão.
+- */
+-function useImageTexture(url: string | null) {
+-  const [tex, setTex] = useState<THREE.Texture | null>(null);
+-  useEffect(() => {
+-    if (!url) {
+-      setTex(null);
+-      return;
+-    }
+-    let alive = true;
+-    let loaded: THREE.Texture | null = null;
+-    const loader = new THREE.TextureLoader();
+-    loader.setCrossOrigin("anonymous");
+-    loader.load(
+-      url,
+-      (t) => {
+-        if (!alive) {
+-          t.dispose();
+-          return;
+-        }
+-        t.colorSpace = THREE.SRGBColorSpace;
+-        t.anisotropy = 4;
+-        const img = t.image as { width: number; height: number };
+-        const ar = img.width / img.height;
+-        // a face virada para a câmera é metade da esfera em largura: mostra o centro da imagem, sem esticar
+-        const rx = ar > 1 ? 2 / ar : 2;
+-        const ry = ar > 1 ? 1 : ar;
+-        t.repeat.set(rx, ry);
+-        t.offset.set(0.5 - rx / 2, 0.5 - ry / 2);
+-        loaded = t;
+-        setTex(t);
+-      },
+-      undefined,
+-      () => {
+-        if (alive) setTex(null);
+-      },
+-    );
+-    return () => {
+-      alive = false;
+-      loaded?.dispose();
+-    };
+-  }, [url]);
+-  return tex;
+-}
+-
+-type PlanetProps = {
+-  item: OrbitItem;
+-  index: number;
+-  total: number;
+-  /** órbita circular (trajetória) */
+-  radius: number;
+-  /** órbita elíptica (projetos em destaque); quando existe, manda na posição */
+-  kepler?: KeplerOrbit;
+-  clock: RefObject<number>;
+-  color: string;
+-  selected: boolean;
+-  holeRef: RefObject<THREE.Mesh | null>;
+-  onSelect: (key: string | null) => void;
+-  hoverRef: RefObject<boolean>;
+-};
+-
+-function Planet({
+-  item,
+-  index,
+-  total,
+-  radius,
+-  kepler,
+-  clock,
+-  color,
+-  selected,
+-  holeRef,
+-  onSelect,
+-  hoverRef,
+-}: PlanetProps) {
+-  const angle = (index / total) * Math.PI * 2;
+-  const y = kepler ? 0 : Math.sin(index * 1.9) * 0.55;
+-  const tex = useImageTexture(item.imageUrl);
+-  const group = useRef<THREE.Group>(null);
+-  const body = useRef<THREE.Mesh>(null);
+-  const born = useRef(0);
+-  const tmp = useMemo(() => ({ pos: { x: 0, z: 0 }, q: new THREE.Quaternion() }), []);
+-
+-  useFrame(({ camera }, dt) => {
+-    const d = Math.min(dt, 0.05);
+-    born.current += d;
+-    const g = group.current;
+-    if (!g) return;
+-
+-    if (kepler) {
+-      keplerPosition(kepler, clock.current ?? 0, tmp.pos);
+-      g.position.set(tmp.pos.x, 0, tmp.pos.z);
+-    }
+-    // o planeta "nasce" crescendo, um depois do outro
+-    g.scale.setScalar(Math.max(0.0001, easeOutBack(clamp01((born.current - index * 0.35) / 0.9))));
+-
+-    const m = body.current;
+-    if (!m) return;
+-    if (tex && m.parent) {
+-      m.parent.getWorldQuaternion(tmp.q);
+-      m.quaternion.copy(tmp.q).invert().multiply(camera.quaternion).multiply(FACE);
+-    } else {
+-      m.rotation.y += d * 0.25;
+-    }
+-  });
+-
+-  const enter = () => {
+-    hoverRef.current = true;
+-    document.body.style.cursor = "pointer";
+-  };
+-  const leave = () => {
+-    hoverRef.current = false;
+-    document.body.style.cursor = "";
+-  };
+-
+-  return (
+-    <group ref={group} position={kepler ? [0, 0, 0] : [Math.cos(angle) * radius, y, Math.sin(angle) * radius]}>
+-      <mesh
+-        ref={body}
+-        scale={selected ? 1.3 : 1}
+-        onClick={(e) => {
+-          e.stopPropagation();
+-          onSelect(item.key);
+-        }}
+-        onPointerOver={(e) => {
+-          e.stopPropagation();
+-          enter();
+-        }}
+-        onPointerOut={leave}
+-      >
+-        <sphereGeometry args={[tex ? 0.5 : 0.34, 48, 48]} />
+-        <meshStandardMaterial
+-          color={tex ? "#ffffff" : color}
+-          map={tex}
+-          emissive={tex ? "#ffffff" : color}
+-          emissiveMap={tex}
+-          emissiveIntensity={selected ? 0.8 : tex ? 0.4 : 0.28}
+-          roughness={0.55}
+-        />
+-      </mesh>
+-      <Html
+-        center
+-        position={[0, tex ? 1.0 : 0.85, 0]}
+-        distanceFactor={10}
+-        zIndexRange={[10, 0]}
+-        occlude={[holeRef as RefObject<THREE.Object3D>]}
+-        style={{ pointerEvents: "none" }}
+-      >
+-        <button
+-          type="button"
+-          tabIndex={-1}
+-          onClick={() => onSelect(item.key)}
+-          onPointerEnter={enter}
+-          onPointerLeave={leave}
+-          className={
+-            "pointer-events-auto whitespace-nowrap rounded-full border px-3 py-1 font-code text-[19px] backdrop-blur-sm transition " +
+-            (selected
+-              ? "border-bh-ember bg-bh-ember/25 text-bh-flare"
+-              : "border-bh-line bg-bh-surface/70 text-bh-text hover:border-bh-ember")
+-          }
+-        >
+-          {item.label}
+-        </button>
+-      </Html>
+-    </group>
+-  );
+-}
+-
+-/** A elipse da órbita (1ª lei de Kepler): o buraco negro fica num dos focos, na origem. */
+-function EllipseRing({ orbit, color }: { orbit: KeplerOrbit; color: string }) {
+-  const line = useMemo(() => {
+-    const pts: THREE.Vector3[] = [];
+-    const b = orbit.a * Math.sqrt(1 - orbit.e * orbit.e);
+-    const c = Math.cos(orbit.omega);
+-    const s = Math.sin(orbit.omega);
+-    for (let i = 0; i < 180; i++) {
+-      const E = (i / 180) * Math.PI * 2;
+-      const px = orbit.a * (Math.cos(E) - orbit.e);
+-      const pz = b * Math.sin(E);
+-      pts.push(new THREE.Vector3(px * c - pz * s, 0, px * s + pz * c));
+-    }
+-    const geom = new THREE.BufferGeometry().setFromPoints(pts);
+-    return new THREE.LineLoop(geom, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.35 }));
+-  }, [orbit, color]);
+-  return <primitive object={line} />;
+-}
+-
+-/**
+- * A 2ª lei de Kepler, desenhada: a área varrida pela linha buraco negro → planeta em 1/8 do período.
+- * Perto do buraco o setor fica largo e curto; longe, estreito e comprido, mas a área é sempre a mesma.
+- */
+-function SweptArea({
+-  orbit,
+-  clock,
+-  color,
+-  active,
+-}: {
+-  orbit: KeplerOrbit;
+-  clock: RefObject<number>;
+-  color: string;
+-  active: boolean;
+-}) {
+-  const N = 28;
+-  const geom = useMemo(() => {
+-    const g = new THREE.BufferGeometry();
+-    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((N + 2) * 3), 3));
+-    const idx: number[] = [];
+-    for (let k = 1; k <= N; k++) idx.push(0, k, k + 1);
+-    g.setIndex(idx);
+-    return g;
+-  }, []);
+-  const tmp = useMemo(() => ({ x: 0, z: 0 }), []);
+-
+-  useFrame(() => {
+-    const arr = geom.attributes.position.array as Float32Array;
+-    const span = keplerPeriod(orbit) / 8;
+-    const t = clock.current ?? 0;
+-    for (let k = 0; k <= N; k++) {
+-      keplerPosition(orbit, t - span * (1 - k / N), tmp);
+-      arr[(k + 1) * 3] = tmp.x;
+-      arr[(k + 1) * 3 + 1] = 0;
+-      arr[(k + 1) * 3 + 2] = tmp.z;
+-    }
+-    geom.attributes.position.needsUpdate = true;
+-  });
+-
+-  return (
+-    <mesh geometry={geom} frustumCulled={false}>
+-      <meshBasicMaterial
+-        color={color}
+-        transparent
+-        opacity={active ? 0.3 : 0.1}
+-        side={THREE.DoubleSide}
+-        depthWrite={false}
+-      />
+-    </mesh>
+-  );
+-}
+-
+-function Orbits({
+-  items,
+-  style,
+-  selectedKey,
+-  holeRef,
+-  onSelect,
+-  reduced,
+-}: {
+-  items: OrbitItem[];
+-  style: OrbitStyle;
+-  selectedKey: string | null;
+-  holeRef: RefObject<THREE.Mesh | null>;
+-  onSelect: (key: string | null) => void;
+-  reduced: boolean;
+-}) {
+-  const cfg = STYLES[style];
+-  const isKepler = style === "projects";
+-  const group = useRef<THREE.Group>(null);
+-  const hoverRef = useRef(false);
+-  const clock = useRef(0);
+-
+-  useFrame((_, dt) => {
+-    const d = Math.min(dt, 0.05);
+-    if (isKepler) {
+-      // só para quando você aponta, para ficar fácil de clicar; selecionado continua andando
+-      if (!reduced && !hoverRef.current) clock.current += d;
+-      return;
+-    }
+-    if (reduced || hoverRef.current || selectedKey !== null || !group.current) return;
+-    group.current.rotation.y += d * cfg.speed;
+-  });
+-
+-  return (
+-    <group ref={group}>
+-      {isKepler
+-        ? items.slice(0, KEPLER_ORBITS.length).map((it, i) => (
+-            <group key={`orbit-${it.key}`}>
+-              <EllipseRing orbit={KEPLER_ORBITS[i]} color={cfg.ring} />
+-              <SweptArea
+-                orbit={KEPLER_ORBITS[i]}
+-                clock={clock}
+-                color={cfg.colors[i % cfg.colors.length]}
+-                active={it.key === selectedKey}
+-              />
+-            </group>
+-          ))
+-        : cfg.radii.slice(0, Math.min(items.length, cfg.radii.length)).map((r) => (
+-            <mesh key={r} rotation={[-Math.PI / 2, 0, 0]}>
+-              <ringGeometry args={[r - 0.01, r + 0.01, 160, 1]} />
+-              <meshBasicMaterial color={cfg.ring} transparent opacity={0.16} side={THREE.DoubleSide} />
+-            </mesh>
+-          ))}
+-      {items.slice(0, isKepler ? KEPLER_ORBITS.length : items.length).map((item, i) => (
+-        <Planet
+-          key={item.key}
+-          item={item}
+-          index={i}
+-          total={items.length}
+-          radius={cfg.radii[i % cfg.radii.length]}
+-          kepler={isKepler ? KEPLER_ORBITS[i] : undefined}
+-          clock={clock}
+-          color={cfg.colors[i % cfg.colors.length]}
+-          selected={item.key === selectedKey}
+-          holeRef={holeRef}
+-          onSelect={onSelect}
+-          hoverRef={hoverRef}
+-        />
+-      ))}
+-    </group>
+-  );
+-}
+-
+-/** Desloca a cena na tela (em pixels) para o buraco negro não ficar atrás dos painéis. */
+-function ViewShift({ x, y }: { x: number; y: number }) {
+-  const { camera, size } = useThree();
+-  const cur = useRef({ x: 0, y: 0 });
+-  useFrame(() => {
+-    const c = cur.current;
+-    c.x += (x - c.x) * 0.08;
+-    c.y += (y - c.y) * 0.08;
+-    const cam = camera as THREE.PerspectiveCamera;
+-    if (x === 0 && y === 0 && Math.abs(c.x) + Math.abs(c.y) < 0.5) {
+-      if (cam.view?.enabled) cam.clearViewOffset();
+-      return;
+-    }
+-    cam.setViewOffset(size.width, size.height, c.x, c.y, size.width, size.height);
+-  });
+-  return null;
+-}
+-
+-/**
+- * Controla a câmera em quatro momentos:
+- *  1. aproximação inicial, quando o site abre (a câmera chega de longe);
+- *  2. "pose": nas seções com planetas ela sobe para ver as órbitas de cima, e desce de volta depois;
+- *  3. a "queda": com `dive` verdadeiro ela mergulha no buraco negro (acelerando e girando);
+- *  4. o retorno da queda.
+- * Também avisa a distância da câmera (para o rótulo de dilatação do tempo).
+- */
+-const DIVE_DIST = 3.0; // pouco além de 5 rs: um círculo preto emoldurado pelo anel de luz
+-const HOME_DIR = new THREE.Vector3(0, 1.2, 15).normalize();
+-// De onde as elipses aparecem quase de frente: perto da normal do plano das órbitas, um pouco para trás.
+-const ORBITS_DIR = new THREE.Vector3(0, 1, 0)
+-  .applyEuler(new THREE.Euler(...ORBIT_TILT))
+-  .multiplyScalar(0.85)
+-  .add(new THREE.Vector3(0, 0, 0.5))
+-  .normalize();
+-
+-function CameraRig({
+-  dive,
+-  pose,
+-  reduced,
+-  onDistance,
+-}: {
+-  dive: boolean;
+-  pose: "home" | "orbits";
+-  reduced: boolean;
+-  onDistance?: (d: number) => void;
+-}) {
+-  const { camera, size } = useThree();
+-  const controls = useThree((st) => st.controls) as unknown as { enabled: boolean } | null;
+-  const st = useRef({
+-    started: false,
+-    intro: reduced ? 1 : 0,
+-    p: 0,
+-    home: 15,
+-    dir: HOME_DIR.clone(),
+-    last: -1,
+-    frame: 0,
+-    // tween de pose
+-    pose: "home" as "home" | "orbits",
+-    pending: false,
+-    active: false,
+-    t: 0,
+-    fromDir: new THREE.Vector3(),
+-    fromDist: 15,
+-    toDir: new THREE.Vector3(),
+-    toDist: 15,
+-  });
+-
+-  useEffect(() => {
+-    if (st.current.pose !== pose) {
+-      st.current.pose = pose;
+-      st.current.pending = true;
+-    }
+-  }, [pose]);
+-
+-  useFrame((_, dt) => {
+-    const s = st.current;
+-    const d = Math.min(dt, 0.05);
+-    const lite = size.width < 700;
+-
+-    if (!s.started) {
+-      s.started = true;
+-      s.home = lite ? 27 : 15;
+-      camera.position.copy(s.dir).multiplyScalar(s.home);
+-      camera.lookAt(0, 0, 0);
+-    }
+-
+-    // 1) aproximação inicial
+-    if (s.intro < 1 && !dive && s.p === 0) {
+-      if (controls) controls.enabled = false;
+-      s.intro = Math.min(1, s.intro + d / 2.8);
+-      const e = 1 - Math.pow(1 - s.intro, 3);
+-      camera.position.copy(s.dir).multiplyScalar(THREE.MathUtils.lerp(s.home * 2.4, s.home, e));
+-      camera.lookAt(0, 0, 0);
+-      if (s.intro >= 1 && controls) controls.enabled = true;
+-    } else if (dive) {
+-      s.intro = 1;
+-      s.pending = false;
+-      s.active = false;
+-    }
+-
+-    // 2) mudança de pose (home <-> órbitas vistas de cima)
+-    if (s.pending && s.intro >= 1 && !dive && s.p === 0) {
+-      s.pending = false;
+-      s.active = true;
+-      s.t = 0;
+-      s.fromDist = camera.position.length();
+-      s.fromDir.copy(camera.position).normalize();
+-      const orbits = s.pose === "orbits";
+-      s.toDir.copy(orbits ? ORBITS_DIR : HOME_DIR);
+-      s.toDist = orbits ? (lite ? 38 : 24) : s.home;
+-      if (controls) controls.enabled = false;
+-    }
+-    if (s.active && !dive && s.p === 0) {
+-      s.t = Math.min(1, s.t + d / 1.7);
+-      const e = s.t < 0.5 ? 4 * s.t * s.t * s.t : 1 - Math.pow(-2 * s.t + 2, 3) / 2;
+-      const q = new THREE.Quaternion().setFromUnitVectors(s.fromDir, s.toDir);
+-      const qi = new THREE.Quaternion().slerp(q, e);
+-      camera.position
+-        .copy(s.fromDir)
+-        .applyQuaternion(qi)
+-        .multiplyScalar(THREE.MathUtils.lerp(s.fromDist, s.toDist, e));
+-      camera.lookAt(0, 0, 0);
+-      if (s.t >= 1) {
+-        s.active = false;
+-        if (controls) controls.enabled = true;
+-      }
+-    }
+-
+-    // 3) e 4) queda e retorno
+-    const target = dive ? 1 : 0;
+-    if (!(s.p === 0 && target === 0)) {
+-      if (s.p === 0) {
+-        s.home = camera.position.length();
+-        s.dir.copy(camera.position).normalize();
+-        if (controls) controls.enabled = false;
+-      }
+-      const step = d * (dive ? 1 / 2.6 : 1 / 1.6);
+-      s.p = target === 1 ? Math.min(1, s.p + step) : Math.max(0, s.p - step);
+-
+-      const e = Math.pow(s.p, 2.4);
+-      camera.position.copy(s.dir).multiplyScalar(THREE.MathUtils.lerp(s.home, DIVE_DIST, e));
+-      const roll = e * 1.4;
+-      camera.up.set(Math.sin(roll), Math.cos(roll), 0);
+-      camera.lookAt(0, 0, 0);
+-
+-      if (s.p === 0) {
+-        camera.up.set(0, 1, 0);
+-        camera.lookAt(0, 0, 0);
+-        if (controls) controls.enabled = true;
+-      }
+-    }
+-
+-    s.frame++;
+-    if (onDistance && s.frame % 6 === 0) {
+-      const dist = camera.position.length();
+-      if (Math.abs(dist - s.last) > 0.03) {
+-        s.last = dist;
+-        onDistance(dist);
+-      }
+-    }
+-  });
+-  return null;
+-}
+-
+-/* ------------------------------------------------------------------ */
+-/* Cena completa                                                        */
+-/* ------------------------------------------------------------------ */
+-export default function BlackHoleScene({
+-  items,
+-  itemStyle,
+-  selectedKey,
+-  onSelect,
+-  reduced,
+-  lite,
+-  showOrbits,
+-  shift,
+-  dive,
+-  pose,
+-  onDistance,
+-}: {
+-  items: OrbitItem[];
+-  itemStyle: OrbitStyle;
+-  selectedKey: string | null;
+-  onSelect: (key: string | null) => void;
+-  reduced: boolean;
+-  lite: boolean;
+-  /** Só mostra os planetas nas seções Projetos e Trajetória. */
+-  showOrbits: boolean;
+-  shift: { x: number; y: number };
+-  /** Mergulha no buraco negro (animação da seção Sobre). */
+-  dive: boolean;
+-  /** "orbits": a câmera sobe para ver as órbitas de cima (seções Projetos e Trajetória). */
+-  pose: "home" | "orbits";
+-  onDistance?: (d: number) => void;
+-}) {
+-  const holeRef = useRef<THREE.Mesh>(null);
+-
+-  return (
+-    <Canvas
+-      dpr={[1, lite ? 1.5 : 2]}
+-      camera={{ position: [0, 1.2, 15], fov: 48, near: 0.1, far: 200 }}
+-      gl={{ antialias: true, powerPreference: "high-performance" }}
+-      onPointerMissed={() => onSelect(null)}
+-    >
+-      <color attach="background" args={["#040203"]} />
+-      <CameraRig dive={dive} pose={pose} reduced={reduced} onDistance={onDistance} />
+-      <ViewShift x={shift.x} y={shift.y} />
+-
+-      <ambientLight intensity={0.22} />
+-      <pointLight position={[0, 0, 0]} intensity={260} color="#ffb070" decay={2} />
+-
+-      <Stars
+-        radius={90}
+-        depth={50}
+-        count={lite ? 2500 : 5500}
+-        factor={3.2}
+-        saturation={0}
+-        fade
+-        speed={reduced ? 0 : 0.4}
+-      />
+-
+-      {/* poeira e brasas flutuando em volta, como na referência */}
+-      <Sparkles
+-        count={lite ? 70 : 160}
+-        scale={[22, 9, 22]}
+-        size={3}
+-        speed={reduced ? 0 : 0.25}
+-        opacity={0.8}
+-        color="#ff9a4d"
+-      />
+-
+-      {/* esfera invisível: só serve para esconder os nomes dos planetas que passam por trás do buraco */}
+-      <mesh ref={holeRef} visible={false}>
+-        <sphereGeometry args={[HORIZON, 24, 24]} />
+-      </mesh>
+-
+-      {/* o buraco negro em si: lente gravitacional + disco de acreção, tudo desenhado pelo shader */}
+-      <BlackHoleLens reduced={reduced} lite={lite} />
+-
+-      {showOrbits && (
+-        <group rotation={ORBIT_TILT}>
+-          <Orbits
+-            key={itemStyle}
+-            items={items}
+-            style={itemStyle}
+-            selectedKey={selectedKey}
+-            holeRef={holeRef}
+-            onSelect={onSelect}
+-            reduced={reduced}
+-          />
+-        </group>
+-      )}
+-
+-      <OrbitControls
+-        makeDefault
+-        enablePan={false}
+-        enableDamping
+-        dampingFactor={0.06}
+-        minDistance={4}
+-        maxDistance={52}
+-        rotateSpeed={0.55}
+-        zoomSpeed={0.6}
+-      />
+-    </Canvas>
+-  );
+-}
+diff --git a/src/components/universo/contact-form.tsx b/src/components/universo/contact-form.tsx
+index fdb35a2..5f356ff 100644
+--- a/src/components/universo/contact-form.tsx
++++ b/src/components/universo/contact-form.tsx
+@@ -42,16 +42,16 @@ export function ContactForm() {
+   return (
+     <form action={action} className="space-y-3">
+       <Field label="// nome" error={e.name}>
+-        <input name="name" required maxLength={120} autoComplete="name" defaultValue={v.name} className={ds.field} />
++        <input name="name" aria-invalid={!!e.name} required maxLength={120} autoComplete="name" defaultValue={v.name} className={ds.field} />
+       </Field>
+       <Field label="// e-mail" error={e.email}>
+-        <input name="email" type="email" required maxLength={200} autoComplete="email" defaultValue={v.email} className={ds.field} />
++        <input name="email" aria-invalid={!!e.email} type="email" required maxLength={200} autoComplete="email" defaultValue={v.email} className={ds.field} />
+       </Field>
+       <Field label="// assunto" error={e.subject}>
+-        <input name="subject" required maxLength={160} defaultValue={v.subject} className={ds.field} />
++        <input name="subject" aria-invalid={!!e.subject} required maxLength={160} defaultValue={v.subject} className={ds.field} />
+       </Field>
+       <Field label="// mensagem" error={e.message}>
+-        <textarea name="message" required minLength={10} maxLength={5000} rows={4} defaultValue={v.message} className={`${ds.field} resize-y`} />
++        <textarea name="message" aria-invalid={!!e.message} required minLength={10} maxLength={5000} rows={4} defaultValue={v.message} className={`${ds.field} resize-y`} />
+       </Field>
+ 
+       {/* Honeypot: invisível para pessoas, bots tendem a preencher. */}
+diff --git a/src/components/universo/ds.ts b/src/components/universo/ds.ts
+index 2478284..078bedd 100644
+--- a/src/components/universo/ds.ts
++++ b/src/components/universo/ds.ts
+@@ -1,43 +1,43 @@
+ /**
+- * Design system do "Universo": as cores (bh-*) e as fontes (font-display, font-code)
+- * ficam no tailwind.config.ts; aqui ficam as receitas de componente reaproveitadas.
+- * Para mudar o visual do site inteiro, mexa só nesses dois lugares.
++ * Design system "Editorial Técnico & Laboratório": as cores (bh-*, que apontam para os tokens
++ * de globals.css) e as fontes ficam no tailwind.config.ts; aqui ficam as receitas de componente.
++ * Sem sombras nem brilhos: hierarquia só por bordas secas de 1px e cantos retos.
+  */
+ export const ds = {
+-  /** Vidro escuro: painéis e barras sobre o espaço. */
+-  glass: "border border-bh-line bg-bh-surface/70 backdrop-blur-md",
++  /** Superfície: papel/bancada com borda de 1px. */
++  glass: "border border-bh-line bg-bh-surface",
+ 
+   /** Rótulo pequeno em fonte de código, estilo comentário: // assim */
+   eyebrow: "font-code text-[11px] uppercase tracking-[0.18em] text-bh-mute",
+ 
+-  /** Chip de tecnologia (não clicável). */
+-  tag: "rounded-full border border-bh-line px-2.5 py-0.5 font-code text-xs text-bh-amber",
++  /** Badge de tecnologia (não clicável). */
++  tag: "border border-bh-line px-2.5 py-0.5 font-code text-xs text-bh-mute",
+ 
+-  /** Chip clicável (dock dos projetos). */
++  /** Filtro/chip clicável, estilo [COLCHETE]. */
+   chip:
+-    "shrink-0 rounded-full border border-bh-line bg-bh-surface/60 px-3.5 py-1.5 font-code text-xs text-bh-text " +
+-    "transition hover:border-bh-ember hover:text-bh-flare aria-pressed:border-bh-ember aria-pressed:bg-bh-ember/15 aria-pressed:text-bh-flare",
++    "shrink-0 border border-bh-line bg-transparent px-3.5 py-1.5 font-code text-xs text-bh-flare " +
++    "transition hover:border-bh-amber aria-pressed:border-bh-amber aria-pressed:bg-bh-amber aria-pressed:text-bh-void",
+ 
+-  /** Botão principal: brilho de disco de acreção. */
++  /** Botão principal: preenchido em verde-oliva, hover terracota. */
+   btnPrimary:
+-    "inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-bh-amber to-bh-ember px-4 py-2 font-display text-sm font-semibold " +
+-    "text-bh-void no-underline transition hover:brightness-110",
++    "inline-flex items-center gap-2 border border-bh-amber bg-bh-amber px-4 py-2 font-code text-sm " +
++    "text-bh-void no-underline transition hover:border-bh-ember hover:bg-bh-ember",
+ 
+-  /** Botão secundário. */
++  /** Botão secundário: contorno. */
+   btnGhost:
+-    "inline-flex items-center gap-2 rounded-full border border-bh-line px-4 py-2 font-display text-sm text-bh-text no-underline " +
+-    "transition hover:border-bh-ember hover:text-bh-flare",
++    "inline-flex items-center gap-2 border border-bh-flare px-4 py-2 font-code text-sm text-bh-flare no-underline " +
++    "transition hover:border-bh-amber hover:bg-bh-amber hover:text-bh-void",
+ 
+   /** Campo de formulário. */
+   field:
+-    "w-full rounded-lg border border-bh-line bg-bh-void/60 px-3 py-2 text-sm text-bh-text placeholder:text-bh-mute/60 " +
+-    "focus:border-bh-ember focus:outline-none",
++    "w-full border border-bh-line bg-bh-surface px-3 py-2 font-code text-sm text-bh-flare placeholder:text-bh-mute/60 " +
++    "focus:border-bh-amber focus:outline-none aria-[invalid=true]:border-l-4 aria-[invalid=true]:border-bh-plasma",
+ 
+   /** Link de texto dentro de painéis. */
+   link: "text-bh-amber underline decoration-bh-amber/40 underline-offset-4 hover:decoration-bh-amber",
+ 
+   /** Painel de conteúdo (Sobre, Tecnologias, Perguntas, Contato, Projeto). */
+   panel:
+-    "pointer-events-auto max-h-[62dvh] overflow-y-auto rounded-2xl p-5 sm:p-6 " +
++    "pointer-events-auto max-h-[62dvh] overflow-y-auto p-5 sm:p-6 " +
+     "sm:absolute sm:right-8 sm:top-1/2 sm:max-h-[78dvh] sm:w-[28rem] sm:-translate-y-1/2",
+ } as const;
+diff --git a/src/components/universo/rebirth.tsx b/src/components/universo/rebirth.tsx
+deleted file mode 100644
+index b7c4165..0000000
+--- a/src/components/universo/rebirth.tsx
++++ /dev/null
+@@ -1,144 +0,0 @@
+-"use client";
+-
+-import { useEffect, useRef } from "react";
+-
+-const ease = (t: number) => t * t * (3 - 2 * t);
+-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+-const clamp = (x: number) => Math.max(0, Math.min(1, x));
+-
+-const DARK_PAUSE = 0.5; // segundos de preto total antes do ponto acender
+-const GROW = 3.2; // segundos até a luz chegar ao tamanho final
+-
+-type Burst = { x: number; y: number; born: number; life: number; n: number; seed: number; len: number };
+-
+-/**
+- * O "recomeço" depois da queda: um ponto branco-quente acende no escuro, cresce até virar uma luz
+- * alaranjada grande e solta uma onda de choque suave. Depois disso, ficam estrelinhas minúsculas
+- * explodindo em volta (por trás do cartão do Sobre).
+- */
+-export function Rebirth({ instant, reduced }: { instant: boolean; reduced: boolean }) {
+-  const canvasRef = useRef<HTMLCanvasElement>(null);
+-
+-  useEffect(() => {
+-    const canvas = canvasRef.current!;
+-    const ctx = canvas.getContext("2d")!;
+-    let w = 0;
+-    let h = 0;
+-    let raf = 0;
+-    const start = performance.now() - (instant || reduced ? (DARK_PAUSE + GROW) * 1000 : 0);
+-    const bursts: Burst[] = [];
+-    let nextBurst = 0;
+-
+-    const resize = () => {
+-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+-      w = canvas.clientWidth;
+-      h = canvas.clientHeight;
+-      canvas.width = w * dpr;
+-      canvas.height = h * dpr;
+-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+-    };
+-    resize();
+-    window.addEventListener("resize", resize);
+-
+-    const draw = (now: number) => {
+-      const sec = (now - start) / 1000;
+-      const q = clamp((sec - DARK_PAUSE) / GROW);
+-      const cx = w / 2;
+-      const cy = h / 2;
+-      const base = Math.min(w, h);
+-
+-      ctx.fillStyle = "#000";
+-      ctx.fillRect(0, 0, w, h);
+-
+-      if (q > 0) {
+-        const qe = ease(q);
+-        // depois de crescer, a luz "respira" de leve
+-        const breathe = q >= 1 && !reduced ? 1 + Math.sin(sec * 0.9) * 0.025 : 1;
+-        const rr = lerp(2, base * 0.62, qe) * breathe;
+-        const a = Math.min(1, q * 3);
+-
+-        const b = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
+-        b.addColorStop(0, `rgba(255,248,225,${a})`);
+-        b.addColorStop(0.3, `rgba(255,196,100,${0.85 * a})`);
+-        b.addColorStop(0.7, `rgba(255,112,30,${0.38 * a})`);
+-        b.addColorStop(1, "rgba(255,80,0,0)");
+-        ctx.fillStyle = b;
+-        ctx.beginPath();
+-        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+-        ctx.fill();
+-
+-        // onda de choque suave
+-        if (q < 1) {
+-          ctx.lineWidth = 2;
+-          ctx.strokeStyle = `rgba(255,170,70,${(1 - q) * 0.4})`;
+-          ctx.beginPath();
+-          ctx.arc(cx, cy, qe * Math.max(w, h) * 0.6, 0, Math.PI * 2);
+-          ctx.stroke();
+-        }
+-      }
+-
+-      // cantos escuros, para o centro ficar em destaque
+-      const v = ctx.createRadialGradient(cx, cy, base * 0.25, cx, cy, Math.max(w, h) * 0.75);
+-      v.addColorStop(0, "rgba(0,0,0,0)");
+-      v.addColorStop(1, "rgba(0,0,0,0.75)");
+-      ctx.fillStyle = v;
+-      ctx.fillRect(0, 0, w, h);
+-
+-      // estrelinhas explodindo: minúsculas, em volta do cartão
+-      if (!reduced && q >= 0.55) {
+-        if (sec >= nextBurst && bursts.length < 14) {
+-          nextBurst = sec + 0.22 + Math.random() * 0.4;
+-          const side = Math.random();
+-          // sorteia mais perto das bordas do que do centro
+-          const ang = Math.random() * Math.PI * 2;
+-          const dist = (0.28 + Math.random() * 0.62) * Math.max(w, h) * (side < 0.5 ? 0.55 : 0.4);
+-          bursts.push({
+-            x: cx + Math.cos(ang) * dist,
+-            y: cy + Math.sin(ang) * dist * 0.8,
+-            born: sec,
+-            life: 0.9 + Math.random() * 0.7,
+-            n: 6 + Math.floor(Math.random() * 6),
+-            seed: Math.random() * Math.PI,
+-            len: 3 + Math.random() * 6,
+-          });
+-        }
+-        for (let i = bursts.length - 1; i >= 0; i--) {
+-          const s = bursts[i];
+-          const age = (sec - s.born) / s.life;
+-          if (age >= 1) {
+-            bursts.splice(i, 1);
+-            continue;
+-          }
+-          const grow = 1 - Math.pow(1 - age, 3);
+-          const alpha = (1 - age) * 0.9;
+-          ctx.lineCap = "round";
+-          ctx.lineWidth = 1;
+-          ctx.strokeStyle = `rgba(255,${Math.round(lerp(240, 170, age))},${Math.round(lerp(200, 90, age))},${alpha})`;
+-          for (let k = 0; k < s.n; k++) {
+-            const ang = s.seed + (k / s.n) * Math.PI * 2;
+-            const r1 = grow * s.len * 1.4;
+-            const r2 = r1 + s.len * (1 - age) * 0.8;
+-            ctx.beginPath();
+-            ctx.moveTo(s.x + Math.cos(ang) * r1, s.y + Math.sin(ang) * r1);
+-            ctx.lineTo(s.x + Math.cos(ang) * r2, s.y + Math.sin(ang) * r2);
+-            ctx.stroke();
+-          }
+-          // o ponto de luz no centro da explosão
+-          ctx.fillStyle = `rgba(255,240,210,${alpha * (1 - age)})`;
+-          ctx.fillRect(s.x - 0.75, s.y - 0.75, 1.5, 1.5);
+-        }
+-      }
+-
+-      if (reduced && q >= 1) return; // quadro final parado
+-      raf = requestAnimationFrame(draw);
+-    };
+-    raf = requestAnimationFrame(draw);
+-
+-    return () => {
+-      cancelAnimationFrame(raf);
+-      window.removeEventListener("resize", resize);
+-    };
+-  }, [instant, reduced]);
+-
+-  return <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />;
+-}
+diff --git a/src/components/universo/theme-toggle.tsx b/src/components/universo/theme-toggle.tsx
+new file mode 100644
+index 0000000..216d6ab
+--- /dev/null
++++ b/src/components/universo/theme-toggle.tsx
+@@ -0,0 +1,44 @@
++"use client";
++
++import { useEffect, useState } from "react";
++
++/** Alterna claro/escuro: grava data-theme no <html> e "tema" no localStorage (o script do layout lê na próxima visita). */
++export function ThemeToggle() {
++  const [tema, setTema] = useState<"light" | "dark">("light");
++
++  useEffect(() => {
++    setTema(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
++  }, []);
++
++  const alternar = () => {
++    const novo = tema === "dark" ? "light" : "dark";
++    setTema(novo);
++    document.documentElement.setAttribute("data-theme", novo);
++    try {
++      localStorage.setItem("tema", novo);
++    } catch {
++      /* armazenamento bloqueado: segue sem persistir */
++    }
++  };
++
++  return (
++    <button
++      type="button"
++      onClick={alternar}
++      aria-pressed={tema === "dark"}
++      aria-label={tema === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
++      className="ml-1 grid h-8 w-8 place-items-center border border-bh-line text-bh-flare transition hover:border-bh-amber"
++    >
++      {tema === "dark" ? (
++        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
++          <circle cx="12" cy="12" r="4" />
++          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
++        </svg>
++      ) : (
++        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
++          <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z" />
++        </svg>
++      )}
++    </button>
++  );
++}
+diff --git a/src/components/universo/universo-home.tsx b/src/components/universo/universo-home.tsx
+deleted file mode 100644
+index f2ff0e1..0000000
+--- a/src/components/universo/universo-home.tsx
++++ /dev/null
+@@ -1,1127 +0,0 @@
+-"use client";
+-
+-import dynamic from "next/dynamic";
+-import Link from "next/link";
+-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+-import type { Faq, Profile, Skill } from "@/db/schema";
+-import { SKILL_CATEGORIES, SKILL_CATEGORY_LABELS } from "@/lib/constants";
+-import type { OrbitProject } from "@/lib/orbit";
+-import { projectsUsing } from "@/lib/skill-match";
+-import { KEPLER_ORBITS, keplerPeriod } from "@/lib/kepler";
+-import { dilationFactor, formatLongerTime, RS_PER_SCENE_UNIT } from "@/lib/physics";
+-import type { TimelineItem } from "@/lib/timeline";
+-import { useAmbientSound } from "./ambient-sound";
+-import { Approach } from "./approach";
+-import type { OrbitItem } from "./black-hole-scene";
+-import { ContactForm } from "./contact-form";
+-import { ds } from "./ds";
+-import { GithubIcon, LinkedinIcon, MailIcon } from "./icons";
+-import { Rebirth } from "./rebirth";
+-
+-// three.js só roda no navegador, então a cena é carregada sem SSR.
+-const Scene = dynamic(() => import("./black-hole-scene"), {
+-  ssr: false,
+-  loading: () => (
+-    <div className="absolute inset-0 grid place-items-center">
+-      <Approach label="aproximando do horizonte de eventos…" />
+-    </div>
+-  ),
+-});
+-
+-/* ------------------------------------------------------------------ */
+-/* Navegação                                                            */
+-/* ------------------------------------------------------------------ */
+-const VIEWS = ["inicio", "sobre", "tecnologias", "projetos", "trajetoria", "perguntas", "contato"] as const;
+-type View = (typeof VIEWS)[number];
+-
+-const NAV: { id: View; label: string }[] = [
+-  { id: "inicio", label: "Início" },
+-  { id: "sobre", label: "Sobre" },
+-  { id: "tecnologias", label: "Tecnologias" },
+-  { id: "projetos", label: "Projetos" },
+-  { id: "trajetoria", label: "Trajetória" },
+-  { id: "perguntas", label: "Perguntas" },
+-  { id: "contato", label: "Contato" },
+-];
+-
+-function viewFromHash(): View {
+-  const h = window.location.hash.replace("#", "");
+-  return (VIEWS as readonly string[]).includes(h) ? (h as View) : "inicio";
+-}
+-
+-type Env = { webgl: boolean; reduced: boolean; lite: boolean };
+-
+-function detectEnv(): Env {
+-  let webgl = false;
+-  try {
+-    const c = document.createElement("canvas");
+-    webgl = !!(c.getContext("webgl2") || c.getContext("webgl"));
+-  } catch {
+-    webgl = false;
+-  }
+-  return {
+-    webgl,
+-    reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+-    lite: window.innerWidth < 700,
+-  };
+-}
+-
+-/* ------------------------------------------------------------------ */
+-/* Componente principal                                                 */
+-/* ------------------------------------------------------------------ */
+-type Props = {
+-  profile: Profile;
+-  skills: Skill[];
+-  faqs: Faq[];
+-  projects: OrbitProject[];
+-  timeline: TimelineItem[];
+-  year: number;
+-};
+-
+-export function UniversoHome({ profile, skills, faqs, projects, timeline, year }: Props) {
+-  const [env, setEnv] = useState<Env | null>(null);
+-  const [view, setViewState] = useState<View>("inicio");
+-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+-  const [projMode, setProjMode] = useState<"orbita" | "todos">("orbita");
+-  const [tour, setTour] = useState(false);
+-  const [openProjectId, setOpenProjectId] = useState<number | null>(null);
+-  // projeto que a pessoa pediu para abrir a partir de uma tecnologia (consumido ao entrar em Projetos)
+-  const pendingProject = useRef<number | null>(null);
+-  const [dist, setDist] = useState<number | null>(null);
+-  const sound = useAmbientSound();
+-
+-  // Sequência do "Sobre": queda -> escuro -> recomeço (luz + foto + texto).
+-  const [phase, setPhase] = useState<"idle" | "diving" | "inside">("idle");
+-  const [dark, setDark] = useState(false);
+-  const [instant, setInstant] = useState(false);
+-  const [shown, setShown] = useState(false);
+-  const [phraseShown, setPhraseShown] = useState(false);
+-  const timers = useRef<number[]>([]);
+-
+-  useEffect(() => {
+-    setEnv(detectEnv());
+-    setViewState(viewFromHash());
+-    const onHash = () => setViewState(viewFromHash());
+-    window.addEventListener("hashchange", onHash);
+-    return () => window.removeEventListener("hashchange", onHash);
+-  }, []);
+-
+-  const go = useCallback((next: View) => {
+-    setViewState(next);
+-    setSelectedKey(null);
+-    setOpenProjectId(null);
+-    window.history.replaceState(null, "", next === "inicio" ? window.location.pathname : `#${next}`);
+-  }, []);
+-
+-  // Os 3 primeiros projetos (na ordem do admin) viram planetas em órbita de Kepler; os demais ficam na lista.
+-  const featured = projects.slice(0, KEPLER_ORBITS.length);
+-  const firstKeyRef = useRef<string | null>(null);
+-  firstKeyRef.current = featured[0] ? `p-${featured[0].id}` : null;
+-
+-  // Ao entrar em Projetos: abre o primeiro destaque e começa uma visita automática pelos 3.
+-  useEffect(() => {
+-    if (view !== "projetos") return;
+-    const wanted = pendingProject.current;
+-    pendingProject.current = null;
+-    if (wanted !== null) {
+-      // veio de uma tecnologia: abre exatamente aquele projeto
+-      setTour(false);
+-      if (featured.some((p) => p.id === wanted)) {
+-        setProjMode("orbita");
+-        setSelectedKey(`p-${wanted}`);
+-      } else {
+-        setProjMode("todos");
+-        setSelectedKey(null);
+-        setOpenProjectId(wanted);
+-      }
+-      return;
+-    }
+-    setProjMode("orbita");
+-    setTour(true);
+-    setSelectedKey(firstKeyRef.current);
+-    // eslint-disable-next-line react-hooks/exhaustive-deps
+-  }, [view]);
+-
+-  const openProject = (id: number) => {
+-    pendingProject.current = id;
+-    if (view === "projetos") {
+-      // já estamos em Projetos: o efeito acima não roda de novo, então aplica direto
+-      pendingProject.current = null;
+-      setTour(false);
+-      if (featured.some((p) => p.id === id)) {
+-        setProjMode("orbita");
+-        setSelectedKey(`p-${id}`);
+-      } else {
+-        setProjMode("todos");
+-        setSelectedKey(null);
+-        setOpenProjectId(id);
+-      }
+-    } else {
+-      go("projetos");
+-    }
+-  };
+-
+-  useEffect(() => {
+-    if (!tour || view !== "projetos" || projMode !== "orbita" || featured.length < 2) return;
+-    const id = window.setTimeout(() => {
+-      const i = featured.findIndex((p) => `p-${p.id}` === selectedKey);
+-      const next = featured[(i + 1) % featured.length];
+-      setSelectedKey(`p-${next.id}`);
+-    }, 9000);
+-    return () => window.clearTimeout(id);
+-    // eslint-disable-next-line react-hooks/exhaustive-deps
+-  }, [tour, view, projMode, selectedKey]);
+-
+-  // Qualquer escolha feita pela pessoa encerra a visita automática.
+-  const pick = (key: string | null) => {
+-    setTour(false);
+-    setSelectedKey(key);
+-  };
+-
+-  const clearTimers = () => {
+-    timers.current.forEach((t) => window.clearTimeout(t));
+-    timers.current = [];
+-  };
+-
+-  useEffect(() => {
+-    clearTimers();
+-    setDark(false);
+-    if (view !== "sobre") {
+-      setPhase("idle");
+-      setInstant(false);
+-      return;
+-    }
+-    if (!env) return;
+-    if (env.reduced || !env.webgl) {
+-      setInstant(true);
+-      setPhase("inside");
+-      return;
+-    }
+-    setInstant(false);
+-    setPhase("diving");
+-    timers.current = [
+-      window.setTimeout(() => setDark(true), 2000), // a tela escurece
+-      window.setTimeout(() => {
+-        setPhase("inside"); // o recomeço começa em preto total
+-        setDark(false);
+-      }, 3050),
+-    ];
+-    return clearTimers;
+-  }, [view, env]);
+-
+-  // Depois da queda: a luz cresce, a frase entra devagar e só então o cartão aparece.
+-  useEffect(() => {
+-    if (phase !== "inside") {
+-      setShown(false);
+-      setPhraseShown(false);
+-      return;
+-    }
+-    if (instant) {
+-      setShown(true);
+-      setPhraseShown(true);
+-      return;
+-    }
+-    const a = window.setTimeout(() => setPhraseShown(true), 700);
+-    const b = window.setTimeout(() => setShown(true), 1500);
+-    return () => {
+-      window.clearTimeout(a);
+-      window.clearTimeout(b);
+-    };
+-  }, [phase, instant]);
+-
+-  const skipDive = () => {
+-    clearTimers();
+-    setDark(false);
+-    setInstant(true);
+-    setPhase("inside");
+-  };
+-
+-  // Esc fecha o item aberto; se não houver, volta ao início.
+-  useEffect(() => {
+-    const onKey = (e: KeyboardEvent) => {
+-      if (e.key !== "Escape") return;
+-      if (selectedKey !== null) pick(null);
+-      else if (view !== "inicio") go("inicio");
+-    };
+-    window.addEventListener("keydown", onKey);
+-    return () => window.removeEventListener("keydown", onKey);
+-  }, [selectedKey, view, go]);
+-
+-  const projectItems: OrbitItem[] = featured.map((p) => ({
+-    key: `p-${p.id}`,
+-    label: p.title,
+-    imageUrl: p.imageUrl,
+-  }));
+-  const timelineItems: OrbitItem[] = timeline.map((t) => ({ key: `t-${t.id}`, label: t.label, imageUrl: null }));
+-
+-  const projectIndex = featured.findIndex((p) => `p-${p.id}` === selectedKey);
+-  const selectedProject =
+-    view === "projetos" && projMode === "orbita" && projectIndex >= 0 ? featured[projectIndex] : null;
+-  const timelineIndex = timeline.findIndex((t) => `t-${t.id}` === selectedKey);
+-  const selectedStep = view === "trajetoria" && timelineIndex >= 0 ? timeline[timelineIndex] : null;
+-
+-  const sidePanel =
+-    view === "tecnologias" ||
+-    view === "perguntas" ||
+-    view === "contato" ||
+-    (view === "projetos" && projMode === "todos");
+-  const showOrbits = (view === "projetos" && projMode === "orbita") || view === "trajetoria";
+-  const bottomCard = selectedProject !== null || selectedStep !== null;
+-
+-  // Empurra o buraco negro para o lado/para cima quando há painel, para ele continuar visível ao fundo.
+-  const lite = env?.lite ?? false;
+-  const shift = bottomCard
+-    ? { x: 0, y: lite ? 190 : 150 }
+-    : sidePanel
+-      ? lite
+-        ? { x: 0, y: 130 }
+-        : { x: 210, y: 0 }
+-      : { x: 0, y: 0 };
+-
+-  const showHud = phase !== "inside" && dist !== null && (dist < 11 || phase === "diving");
+-
+-  return (
+-    <div className="relative h-dvh w-full overflow-hidden bg-bh-void font-display text-bh-text">
+-      {/* Cena 3D */}
+-      <div className="absolute inset-0 z-0">
+-        {env?.webgl && (
+-          <Scene
+-            items={view === "trajetoria" ? timelineItems : projectItems}
+-            itemStyle={view === "trajetoria" ? "timeline" : "projects"}
+-            selectedKey={selectedKey}
+-            onSelect={pick}
+-            reduced={env.reduced}
+-            lite={env.lite}
+-            showOrbits={showOrbits}
+-            pose={showOrbits ? "orbits" : "home"}
+-            shift={shift}
+-            dive={view === "sobre" && !env.reduced}
+-            onDistance={setDist}
+-          />
+-        )}
+-        {env && !env.webgl && (
+-          <p className="absolute inset-0 grid place-items-center px-8 text-center font-code text-sm text-bh-mute">
+-            Seu navegador não conseguiu abrir o 3D, mas todo o conteúdo continua no menu.
+-          </p>
+-        )}
+-      </div>
+-
+-      {/* Dentro do buraco negro: o recomeço (luz), a foto, o texto e a frase final */}
+-      {view === "sobre" && phase === "inside" && (
+-        <div className="absolute inset-0">
+-          <Rebirth instant={instant} reduced={env?.reduced ?? false} />
+-          <div
+-            className={`absolute inset-0 overflow-y-auto px-4 pb-28 pt-20 transition-opacity duration-[1400ms] sm:pb-16 ${
+-              shown ? "opacity-100" : "opacity-0"
+-            }`}
+-          >
+-            <InsideAbout profile={profile} onBack={() => go("inicio")} />
+-          </div>
+-          <p
+-            className={`pointer-events-none absolute inset-x-0 bottom-[4.4rem] text-center font-code text-[11px] uppercase tracking-[0.18em] text-bh-amber transition-opacity duration-[2400ms] sm:bottom-7 ${
+-              phraseShown ? "opacity-100" : "opacity-0"
+-            }`}
+-          >
+-            {"// ninguém sabe o que vem depois"}
+-          </p>
+-        </div>
+-      )}
+-
+-      {/* Escuro total: entre a queda e o recomeço */}
+-      <div
+-        aria-hidden="true"
+-        className={`pointer-events-none absolute inset-0 z-20 bg-black transition-opacity duration-700 ${
+-          dark ? "opacity-100" : "opacity-0"
+-        }`}
+-      />
+-
+-      {phase === "diving" && (
+-        <button
+-          type="button"
+-          onClick={skipDive}
+-          className="absolute bottom-[max(5rem,env(safe-area-inset-bottom))] left-1/2 z-30 -translate-x-1/2 rounded-full border border-bh-line bg-bh-surface/60 px-4 py-1.5 font-code text-xs text-bh-mute backdrop-blur-md hover:text-bh-flare sm:bottom-8"
+-        >
+-          pular
+-        </button>
+-      )}
+-
+-      {/* Rótulo de física: dilatação do tempo ao chegar perto */}
+-      {showHud && <TimeDilation dist={dist} racing={dark} />}
+-
+-      {/* Interface: só os filhos recebem clique, o resto deixa passar para o 3D. */}
+-      <div
+-        className={`pointer-events-none absolute inset-0 flex flex-col justify-between transition-opacity duration-700 ${
+-          phase === "diving" ? "opacity-0" : "opacity-100"
+-        }`}
+-      >
+-        {/* Topo */}
+-        <header className="flex items-start justify-between gap-4 px-5 pt-[max(1.1rem,env(safe-area-inset-top))] sm:px-8">
+-          <button
+-            type="button"
+-            onClick={() => go("inicio")}
+-            className="pointer-events-auto text-left"
+-            aria-label="Ir para o início"
+-          >
+-            <span className="block text-base font-semibold tracking-tight text-bh-flare">{profile.name}</span>
+-            <span className={`block ${ds.eyebrow}`}>{profile.headline}</span>
+-          </button>
+-
+-          <div className="pointer-events-auto flex items-center gap-1">
+-            <nav aria-label="Seções" className="hidden items-center gap-1 sm:flex">
+-              {NAV.filter((n) => n.id !== "inicio").map((n) => (
+-                <NavButton key={n.id} active={view === n.id} onClick={() => go(n.id)}>
+-                  {n.label}
+-                </NavButton>
+-              ))}
+-            </nav>
+-            <button
+-              type="button"
+-              onClick={sound.toggle}
+-              aria-pressed={sound.on}
+-              aria-label={sound.on ? "Desligar o som ambiente" : "Ligar o som ambiente"}
+-              className={`ml-1 rounded-full border px-3 py-1.5 font-code text-xs transition ${
+-                sound.on
+-                  ? "border-bh-ember bg-bh-ember/15 text-bh-flare"
+-                  : "border-bh-line text-bh-mute hover:text-bh-flare"
+-              }`}
+-            >
+-              {sound.on ? "♪ som: on" : "♪ som: off"}
+-            </button>
+-          </div>
+-        </header>
+-
+-        {/* Base */}
+-        <div className="flex flex-col">
+-          {view === "inicio" && <Hero profile={profile} year={year} onGo={go} />}
+-
+-          {view === "tecnologias" && (
+-            <Panel title="Tecnologias" kicker="// o que eu uso" onClose={() => go("inicio")}>
+-              <SkillsPanel skills={skills} projects={projects} year={year} onOpenProject={openProject} />
+-            </Panel>
+-          )}
+-
+-          {view === "perguntas" && (
+-            <Panel title="Perguntas frequentes" kicker="// dúvidas comuns" onClose={() => go("inicio")}>
+-              <FaqPanel faqs={faqs} />
+-            </Panel>
+-          )}
+-
+-          {view === "contato" && (
+-            <Panel title="Contato" kicker="// vamos conversar" onClose={() => go("inicio")}>
+-              <ContactPanel profile={profile} />
+-            </Panel>
+-          )}
+-
+-          {view === "projetos" && (
+-            <>
+-              {/* Dois modos: os 3 destaques em órbita de Kepler, ou a lista com todos os projetos */}
+-              <div className="pointer-events-auto mb-2 flex justify-center gap-1 px-4">
+-                <ModeButton
+-                  active={projMode === "orbita"}
+-                  onClick={() => {
+-                    setProjMode("orbita");
+-                    pick(firstKeyRef.current);
+-                  }}
+-                >
+-                  Em órbita
+-                </ModeButton>
+-                <ModeButton
+-                  active={projMode === "todos"}
+-                  onClick={() => {
+-                    setProjMode("todos");
+-                    pick(null);
+-                  }}
+-                >
+-                  Todos os projetos ({projects.length})
+-                </ModeButton>
+-              </div>
+-
+-              {projMode === "orbita" && (
+-                <>
+-                  {selectedProject && (
+-                    <ProjectCard
+-                      key={selectedProject.id}
+-                      project={selectedProject}
+-                      kicker={`// destaque ${String(projectIndex + 1).padStart(2, "0")}/${String(featured.length).padStart(2, "0")}`}
+-                      orbit={KEPLER_ORBITS[projectIndex]}
+-                      onClose={() => pick(null)}
+-                    />
+-                  )}
+-                  <Dock
+-                    items={projectItems}
+-                    selectedKey={selectedKey}
+-                    onSelect={pick}
+-                    hint={
+-                      projects.length === 0
+-                        ? "nenhum projeto em órbita ainda"
+-                        : tour
+-                          ? "visita automática pelos destaques · toque em qualquer coisa para assumir o controle"
+-                          : "elipses de Kepler com o buraco negro no foco · quanto maior a órbita, mais lenta (T² ∝ a³)"
+-                    }
+-                  />
+-                </>
+-              )}
+-
+-              {projMode === "todos" && (
+-                <Panel title="Todos os projetos" kicker="// lista completa" onClose={() => setProjMode("orbita")}>
+-                  <AllProjectsPanel projects={projects} openId={openProjectId} />
+-                </Panel>
+-              )}
+-            </>
+-          )}
+-
+-          {view === "trajetoria" && (
+-            <>
+-              {selectedStep && (
+-                <StepCard
+-                  key={selectedStep.id}
+-                  step={selectedStep}
+-                  index={timelineIndex}
+-                  total={timeline.length}
+-                  onClose={() => pick(null)}
+-                />
+-              )}
+-              <Dock
+-                items={timelineItems}
+-                selectedKey={selectedKey}
+-                onSelect={pick}
+-                hint={selectedStep ? null : "cada planeta é uma etapa da minha trajetória · toque num deles"}
+-              />
+-            </>
+-          )}
+-
+-          {/* Menu do celular */}
+-          <nav
+-            aria-label="Seções"
+-            className="pointer-events-auto flex gap-1 overflow-x-auto border-t border-bh-line/60 bg-bh-void/80 px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md sm:hidden"
+-          >
+-            {NAV.map((n) => (
+-              <NavButton key={n.id} active={view === n.id} onClick={() => go(n.id)}>
+-                {n.label}
+-              </NavButton>
+-            ))}
+-          </nav>
+-        </div>
+-      </div>
+-    </div>
+-  );
+-}
+-
+-/** Dica + chips dos planetas (também serve de menu no celular e de alternativa ao clique no 3D). */
+-function Dock({
+-  items,
+-  selectedKey,
+-  onSelect,
+-  hint,
+-}: {
+-  items: OrbitItem[];
+-  selectedKey: string | null;
+-  onSelect: (key: string | null) => void;
+-  hint: string | null;
+-}) {
+-  return (
+-    <>
+-      {hint && <p className="px-5 pb-2 text-center font-code text-[11px] text-bh-mute sm:text-xs">{hint}</p>}
+-      {items.length > 0 && (
+-        <nav aria-label="Itens" className="pointer-events-auto flex gap-2 overflow-x-auto px-4 pb-2 pt-1 sm:justify-center">
+-          {items.map((it) => (
+-            <button
+-              key={it.key}
+-              type="button"
+-              aria-pressed={it.key === selectedKey}
+-              onClick={() => onSelect(it.key === selectedKey ? null : it.key)}
+-              className={ds.chip}
+-            >
+-              {it.label}
+-            </button>
+-          ))}
+-        </nav>
+-      )}
+-    </>
+-  );
+-}
+-
+-/** 2,7e-10 -> "2,7×10⁻¹⁰" */
+-function superscriptExp(x: number) {
+-  const [mant, exp] = x.toExponential(1).split("e");
+-  const sup: Record<string, string> = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+-  return `${mant.replace(".", ",")}×10${exp.replace("+", "").split("").map((c) => sup[c] ?? c).join("")}`;
+-}
+-
+-/**
+- * "1 hora aqui = X lá fora": dilatação gravitacional do tempo (relatividade geral) para quem fica parado
+- * a uma distância r do buraco negro. Na queda, o número continua disparando enquanto a tela está escura.
+- */
+-function TimeDilation({ dist, racing }: { dist: number | null; racing: boolean }) {
+-  const [virtualR, setVirtualR] = useState<number | null>(null);
+-  const distRef = useRef(dist);
+-  distRef.current = dist;
+-
+-  useEffect(() => {
+-    if (!racing) {
+-      setVirtualR(null);
+-      return;
+-    }
+-    const r0 = Math.max((distRef.current ?? 3) * RS_PER_SCENE_UNIT, 1.5);
+-    const k = Math.log((r0 - 1) / 2.7e-10); // termina em ~7 anos lá fora para cada hora aqui
+-    const t0 = performance.now();
+-    let raf = 0;
+-    const tick = (now: number) => {
+-      const t = Math.min(1, (now - t0) / 1100);
+-      setVirtualR(1 + (r0 - 1) * Math.exp(-k * t));
+-      if (t < 1) raf = requestAnimationFrame(tick);
+-    };
+-    raf = requestAnimationFrame(tick);
+-    return () => cancelAnimationFrame(raf);
+-  }, [racing]);
+-
+-  const r = virtualR ?? (dist ?? 0) * RS_PER_SCENE_UNIT;
+-  if (r <= 1) return null;
+-  const rLabel =
+-    r < 1.001
+-      ? `1 + ${superscriptExp(r - 1)} rs`
+-      : `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: r < 10 ? 1 : 0 }).format(r)} rs`;
+-
+-  return (
+-    <div
+-      role="status"
+-      aria-live="off"
+-      className="pointer-events-none absolute left-5 top-[4.7rem] z-30 border-l border-bh-ember/60 pl-3 font-code text-[11px] leading-relaxed text-bh-amber sm:left-8"
+-    >
+-      <p className="uppercase tracking-[0.18em] text-bh-mute">{"// dilatação do tempo"}</p>
+-      <p>
+-        1 h aqui = <span className="text-bh-flare">{formatLongerTime(dilationFactor(r))}</span> lá fora
+-      </p>
+-      <p className="text-bh-mute">a {rLabel} do horizonte de eventos</p>
+-    </div>
+-  );
+-}
+-
+-/* ------------------------------------------------------------------ */
+-/* Peças de interface                                                   */
+-/* ------------------------------------------------------------------ */
+-function NavButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+-  return (
+-    <button
+-      type="button"
+-      onClick={onClick}
+-      aria-current={active ? "page" : undefined}
+-      className={
+-        "shrink-0 rounded-full px-3.5 py-1.5 text-sm transition " +
+-        (active ? "bg-bh-ember/15 text-bh-flare" : "text-bh-mute hover:text-bh-flare")
+-      }
+-    >
+-      {children}
+-    </button>
+-  );
+-}
+-
+-function Panel({
+-  title,
+-  kicker,
+-  onClose,
+-  children,
+-}: {
+-  title: string;
+-  kicker: string;
+-  onClose: () => void;
+-  children: ReactNode;
+-}) {
+-  return (
+-    <section role="region" aria-label={title} className={`${ds.panel} ${ds.glass} mx-3 mb-2`}>
+-      <div className="flex items-start justify-between gap-3">
+-        <p className={ds.eyebrow}>{kicker}</p>
+-        <button
+-          type="button"
+-          onClick={onClose}
+-          aria-label="Fechar"
+-          className="-mr-1 -mt-1 rounded-full px-2 font-code text-lg leading-none text-bh-mute hover:text-bh-flare"
+-        >
+-          ×
+-        </button>
+-      </div>
+-      <h2 className="mt-1 text-xl font-semibold text-bh-flare">{title}</h2>
+-      <div className="mt-3 text-sm leading-relaxed text-bh-text/90">{children}</div>
+-    </section>
+-  );
+-}
+-
+-function Hero({ profile, year, onGo }: { profile: Profile; year: number; onGo: (v: View) => void }) {
+-  return (
+-    <div className="bg-gradient-to-t from-bh-void/90 via-bh-void/50 to-transparent px-5 pb-4 pt-16 sm:px-8 sm:pb-6">
+-      <p className={ds.eyebrow}>{"// portfólio · rumo ao horizonte de eventos"}</p>
+-      <h1 className="mt-1 text-4xl font-semibold tracking-tight text-bh-flare sm:text-6xl">{profile.name}</h1>
+-      <p className="mt-1 max-w-xl font-code text-sm text-bh-amber sm:text-base">
+-        {profile.headline}
+-        {profile.location ? ` · ${profile.location}` : ""}
+-      </p>
+-
+-      <div className="pointer-events-auto mt-5 flex flex-wrap gap-2">
+-        <button type="button" onClick={() => onGo("projetos")} className={`${ds.btnPrimary} relative`}>
+-          <span
+-            aria-hidden="true"
+-            className="absolute inset-0 animate-ping rounded-full border border-bh-amber/60 motion-reduce:hidden"
+-          />
+-          Entrar em órbita
+-          <span aria-hidden="true">→</span>
+-        </button>
+-        <button type="button" onClick={() => onGo("contato")} className={ds.btnGhost}>
+-          Falar comigo
+-        </button>
+-      </div>
+-
+-      <div className="pointer-events-auto mt-5 hidden items-center justify-between text-xs text-bh-mute sm:flex">
+-        <span>
+-          © {year} {profile.name} ·{" "}
+-          <Link href="/privacidade" className="no-underline hover:text-bh-flare">
+-            privacidade
+-          </Link>{" "}
+-          ·{" "}
+-          <Link href="/termos" className="no-underline hover:text-bh-flare">
+-            termos
+-          </Link>
+-        </span>
+-        <SocialLinks profile={profile} />
+-      </div>
+-    </div>
+-  );
+-}
+-
+-function SocialLinks({ profile }: { profile: Profile }) {
+-  const cls = "flex h-9 w-9 items-center justify-center text-bh-mute no-underline transition hover:text-bh-flare";
+-  return (
+-    <span className="flex items-center">
+-      {profile.githubUrl && (
+-        <a href={profile.githubUrl} target="_blank" rel="noopener noreferrer" aria-label="GitHub" className={cls}>
+-          <GithubIcon />
+-        </a>
+-      )}
+-      {profile.linkedinUrl && (
+-        <a href={profile.linkedinUrl} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" className={cls}>
+-          <LinkedinIcon />
+-        </a>
+-      )}
+-      {profile.email && (
+-        <a href={`mailto:${profile.email}`} aria-label="Enviar e-mail" className={cls}>
+-          <MailIcon />
+-        </a>
+-      )}
+-    </span>
+-  );
+-}
+-
+-/* ------------------------------------------------------------------ */
+-/* Conteúdo dos painéis                                                 */
+-/* ------------------------------------------------------------------ */
+-function Portrait({ profile }: { profile: Profile }) {
+-  const [failed, setFailed] = useState(false);
+-  // A foto vem do link salvo no admin; se não houver, procura public/foto.jpg.
+-  const src = profile.photoUrl || "/foto.jpg";
+-  const initials = profile.name
+-    .split(" ")
+-    .filter(Boolean)
+-    .slice(0, 2)
+-    .map((w) => w[0])
+-    .join("");
+-
+-  return (
+-    <div className="mx-auto rounded-full bg-gradient-to-br from-bh-flare via-bh-amber to-bh-plasma p-[3px] shadow-[0_0_90px_-12px_rgba(255,122,26,0.75)]">
+-      <div className="grid h-56 w-56 place-items-center overflow-hidden rounded-full bg-bh-surface sm:h-72 sm:w-72">
+-        {!failed ? (
+-          // eslint-disable-next-line @next/next/no-img-element
+-          <img
+-            src={src}
+-            alt={`Foto de ${profile.name}`}
+-            className="h-full w-full object-cover"
+-            onError={() => setFailed(true)}
+-          />
+-        ) : profile.photoAscii ? (
+-          <pre
+-            aria-label={`Retrato de ${profile.name} em ASCII`}
+-            className="overflow-hidden whitespace-pre font-code text-[3px] leading-[3px] text-bh-amber"
+-          >
+-            {profile.photoAscii}
+-          </pre>
+-        ) : (
+-          <span className="text-5xl font-semibold text-bh-amber">{initials}</span>
+-        )}
+-      </div>
+-    </div>
+-  );
+-}
+-
+-function InsideAbout({ profile, onBack }: { profile: Profile; onBack: () => void }) {
+-  return (
+-    <section
+-      role="region"
+-      aria-label="Sobre"
+-      className={`mx-auto grid max-w-4xl items-center gap-8 rounded-3xl p-6 sm:p-10 md:grid-cols-[auto_1fr] md:gap-12 ${ds.glass}`}
+-    >
+-      <Portrait profile={profile} />
+-
+-      <div className="space-y-4">
+-        <p className={ds.eyebrow}>{"// cruzei o horizonte de eventos"}</p>
+-        <h2 className="text-3xl font-semibold tracking-tight text-bh-flare sm:text-4xl">{profile.name}</h2>
+-        <p className="font-code text-sm text-bh-amber">
+-          {profile.headline}
+-          {profile.location ? ` · ${profile.location}` : ""}
+-        </p>
+-        <p className="whitespace-pre-line leading-relaxed text-bh-text/90">{profile.bio}</p>
+-
+-        <div className="flex flex-wrap items-center gap-2 pt-1">
+-          {profile.resumeUrl && (
+-            <a href={profile.resumeUrl} target="_blank" rel="noopener noreferrer" className={ds.btnPrimary}>
+-              Baixar currículo
+-            </a>
+-          )}
+-          <button type="button" onClick={onBack} className={ds.btnGhost}>
+-            ← voltar à órbita
+-          </button>
+-          <SocialLinks profile={profile} />
+-        </div>
+-      </div>
+-    </section>
+-  );
+-}
+-
+-/** "desde 2024 · 3 anos" */
+-function sinceLabel(since: number, year: number) {
+-  const y = year - since;
+-  const span = y <= 0 ? "menos de 1 ano" : y === 1 ? "1 ano" : `${y} anos`;
+-  return `desde ${since} · ${span}`;
+-}
+-
+-function SkillsPanel({
+-  skills,
+-  projects,
+-  year,
+-  onOpenProject,
+-}: {
+-  skills: Skill[];
+-  projects: OrbitProject[];
+-  year: number;
+-  onOpenProject: (id: number) => void;
+-}) {
+-  if (skills.length === 0) return <p className="text-bh-mute">Nenhuma tecnologia cadastrada ainda.</p>;
+-  return (
+-    <div className="space-y-5">
+-      <p className="font-code text-[11px] leading-relaxed text-bh-mute">
+-        em vez de porcentagem: desde quando eu uso cada tecnologia e os projetos em que ela aparece. Toque num projeto para abri-lo.
+-      </p>
+-      {SKILL_CATEGORIES.map((category) => {
+-        const items = skills
+-          .filter((s) => s.category === category)
+-          .map((skill) => ({ skill, used: projectsUsing(skill.name, projects) }))
+-          // mais projetos primeiro; empate: quem uso há mais tempo
+-          .sort(
+-            (a, b) =>
+-              b.used.length - a.used.length ||
+-              (a.skill.since ?? 9999) - (b.skill.since ?? 9999) ||
+-              b.skill.level - a.skill.level,
+-          );
+-        if (items.length === 0) return null;
+-        return (
+-          <section key={category}>
+-            <h3 className={ds.eyebrow}>{SKILL_CATEGORY_LABELS[category]}</h3>
+-            <ul className="mt-2 space-y-3">
+-              {items.map(({ skill, used }) => (
+-                <li key={skill.id}>
+-                  <div className="flex items-baseline justify-between gap-3">
+-                    <span>{skill.name}</span>
+-                    {skill.since && (
+-                      <span className="shrink-0 font-code text-xs text-bh-amber">{sinceLabel(skill.since, year)}</span>
+-                    )}
+-                  </div>
+-                  <p className="mt-0.5 font-code text-xs text-bh-mute">
+-                    {used.length === 0
+-                      ? "sem projeto cadastrado"
+-                      : `usada em ${used.length} ${used.length === 1 ? "projeto" : "projetos"}`}
+-                  </p>
+-                  {used.length > 0 && (
+-                    <ul className="mt-1.5 flex flex-wrap gap-1.5">
+-                      {used.map((p) => (
+-                        <li key={p.id}>
+-                          <button
+-                            type="button"
+-                            onClick={() => onOpenProject(p.id)}
+-                            className="rounded-full border border-bh-line px-2.5 py-0.5 font-code text-xs text-bh-text transition hover:border-bh-ember hover:text-bh-flare"
+-                          >
+-                            {p.title}
+-                          </button>
+-                        </li>
+-                      ))}
+-                    </ul>
+-                  )}
+-                </li>
+-              ))}
+-            </ul>
+-          </section>
+-        );
+-      })}
+-    </div>
+-  );
+-}
+-
+-function FaqPanel({ faqs }: { faqs: Faq[] }) {
+-  if (faqs.length === 0) return <p className="text-bh-mute">Nenhuma pergunta cadastrada ainda.</p>;
+-  return (
+-    <div className="divide-y divide-bh-line/60">
+-      {faqs.map((f) => (
+-        <details key={f.id} className="group py-3">
+-          <summary className="flex cursor-pointer list-none items-start justify-between gap-3 text-bh-flare marker:hidden">
+-            <span>{f.question}</span>
+-            <span aria-hidden className="font-code text-bh-ember transition group-open:rotate-45">
+-              +
+-            </span>
+-          </summary>
+-          <p className="mt-2 whitespace-pre-line text-bh-text/85">{f.answer}</p>
+-        </details>
+-      ))}
+-    </div>
+-  );
+-}
+-
+-function ContactPanel({ profile }: { profile: Profile }) {
+-  return (
+-    <div className="space-y-5">
+-      <ContactForm />
+-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-bh-line/60 pt-3">
+-        <SocialLinks profile={profile} />
+-        <span className="text-xs text-bh-mute">
+-          <Link href="/privacidade" className="no-underline hover:text-bh-flare">
+-            privacidade
+-          </Link>{" "}
+-          ·{" "}
+-          <Link href="/termos" className="no-underline hover:text-bh-flare">
+-            termos
+-          </Link>
+-        </span>
+-      </div>
+-    </div>
+-  );
+-}
+-
+-function ModeButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+-  return (
+-    <button
+-      type="button"
+-      onClick={onClick}
+-      aria-pressed={active}
+-      className={
+-        "rounded-full border px-3.5 py-1.5 font-code text-xs transition " +
+-        (active
+-          ? "border-bh-ember bg-bh-ember/15 text-bh-flare"
+-          : "border-bh-line bg-bh-surface/60 text-bh-mute hover:text-bh-flare")
+-      }
+-    >
+-      {children}
+-    </button>
+-  );
+-}
+-
+-const nfBr = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+-
+-/** Cartão do projeto em destaque: imagem inteira ao lado da descrição e os dados da órbita (Kepler). */
+-function ProjectCard({
+-  project,
+-  kicker,
+-  orbit,
+-  onClose,
+-}: {
+-  project: OrbitProject;
+-  kicker: string;
+-  orbit?: (typeof KEPLER_ORBITS)[number];
+-  onClose: () => void;
+-}) {
+-  const [imgFailed, setImgFailed] = useState(false);
+-  const hasImage = !!project.imageUrl && !imgFailed;
+-
+-  return (
+-    <section
+-      role="region"
+-      aria-label={project.title}
+-      className={`pointer-events-auto mx-3 mb-2 max-h-[62dvh] overflow-y-auto rounded-2xl p-4 sm:mx-auto sm:mb-3 sm:flex sm:w-[min(58rem,calc(100%-4rem))] sm:items-start sm:gap-5 sm:p-5 ${ds.glass}`}
+-    >
+-      {hasImage && (
+-        // eslint-disable-next-line @next/next/no-img-element
+-        <img
+-          src={project.imageUrl!}
+-          alt={`Imagem do projeto ${project.title}`}
+-          loading="lazy"
+-          onError={() => setImgFailed(true)}
+-          className="mb-3 h-auto max-h-52 w-full rounded-xl border border-bh-line bg-bh-void/50 object-contain sm:mb-0 sm:max-h-64 sm:w-[20rem] sm:shrink-0"
+-        />
+-      )}
+-
+-      <div className="min-w-0 flex-1">
+-        <div className="flex items-start justify-between gap-3">
+-          <p className={ds.eyebrow}>{kicker}</p>
+-          <button
+-            type="button"
+-            onClick={onClose}
+-            aria-label="Fechar"
+-            className="-mr-1 -mt-1 rounded-full px-2 font-code text-lg leading-none text-bh-mute hover:text-bh-flare"
+-          >
+-            ×
+-          </button>
+-        </div>
+-
+-        <h2 className="mt-1 text-xl font-semibold text-bh-flare">{project.title}</h2>
+-        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-bh-text/90 sm:max-h-44 sm:overflow-y-auto">
+-          {project.description}
+-        </p>
+-
+-        {project.technologies.length > 0 && (
+-          <ul className="mt-3 flex flex-wrap gap-1.5">
+-            {project.technologies.map((t) => (
+-              <li key={t} className={ds.tag}>
+-                {t}
+-              </li>
+-            ))}
+-          </ul>
+-        )}
+-
+-        {(project.liveUrl || project.githubUrl) && (
+-          <div className="mt-4 flex flex-wrap gap-2">
+-            {project.liveUrl && (
+-              <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className={ds.btnPrimary}>
+-                Ver online
+-              </a>
+-            )}
+-            {project.githubUrl && (
+-              <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className={ds.btnGhost}>
+-                Código no GitHub
+-              </a>
+-            )}
+-          </div>
+-        )}
+-
+-        {orbit && (
+-          <p className="mt-4 border-t border-bh-line/60 pt-3 font-code text-[11px] leading-relaxed text-bh-mute">
+-            órbita de Kepler: excentricidade e = {nfBr.format(orbit.e)} · período T ≈ {nfBr.format(keplerPeriod(orbit))} s
+-            <br />
+-            a região clara no plano da órbita é a área varrida em 1/8 do período, sempre a mesma (2ª lei).
+-          </p>
+-        )}
+-      </div>
+-    </section>
+-  );
+-}
+-
+-/** Lista de todos os projetos, sem planetas: cada item abre com a imagem inteira, a descrição e os links. */
+-function AllProjectsPanel({ projects, openId }: { projects: OrbitProject[]; openId: number | null }) {
+-  useEffect(() => {
+-    if (openId !== null) document.getElementById(`proj-${openId}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+-  }, [openId]);
+-
+-  if (projects.length === 0) return <p className="text-bh-mute">Nenhum projeto cadastrado ainda.</p>;
+-  return (
+-    <div className="divide-y divide-bh-line/60">
+-      {projects.map((p) => (
+-        <details
+-          key={`${p.id}-${openId === p.id}`}
+-          id={`proj-${p.id}`}
+-          open={openId === p.id ? true : undefined}
+-          className="group py-3"
+-        >
+-          <summary className="flex cursor-pointer list-none items-center gap-3 marker:hidden">
+-            {p.imageUrl ? (
+-              // eslint-disable-next-line @next/next/no-img-element
+-              <img
+-                src={p.imageUrl}
+-                alt=""
+-                loading="lazy"
+-                className="h-12 w-16 shrink-0 rounded-md border border-bh-line bg-bh-void/50 object-contain"
+-              />
+-            ) : (
+-              <span aria-hidden className="grid h-12 w-16 shrink-0 place-items-center rounded-md border border-bh-line font-code text-lg text-bh-amber">
+-                {p.title.slice(0, 1)}
+-              </span>
+-            )}
+-            <span className="min-w-0 flex-1">
+-              <span className="block truncate text-bh-flare">{p.title}</span>
+-              <span className="block truncate font-code text-xs text-bh-mute">{p.technologies.slice(0, 3).join(" · ")}</span>
+-            </span>
+-            <span aria-hidden className="font-code text-bh-ember transition group-open:rotate-45">
+-              +
+-            </span>
+-          </summary>
+-
+-          <div className="mt-3 space-y-3">
+-            {p.imageUrl && (
+-              // eslint-disable-next-line @next/next/no-img-element
+-              <img
+-                src={p.imageUrl}
+-                alt={`Imagem do projeto ${p.title}`}
+-                loading="lazy"
+-                className="max-h-56 w-full rounded-xl border border-bh-line bg-bh-void/50 object-contain"
+-              />
+-            )}
+-            <p className="whitespace-pre-line text-bh-text/90">{p.description}</p>
+-            {p.technologies.length > 0 && (
+-              <ul className="flex flex-wrap gap-1.5">
+-                {p.technologies.map((t) => (
+-                  <li key={t} className={ds.tag}>
+-                    {t}
+-                  </li>
+-                ))}
+-              </ul>
+-            )}
+-            {(p.liveUrl || p.githubUrl) && (
+-              <div className="flex flex-wrap gap-2">
+-                {p.liveUrl && (
+-                  <a href={p.liveUrl} target="_blank" rel="noopener noreferrer" className={ds.btnPrimary}>
+-                    Ver online
+-                  </a>
+-                )}
+-                {p.githubUrl && (
+-                  <a href={p.githubUrl} target="_blank" rel="noopener noreferrer" className={ds.btnGhost}>
+-                    Código no GitHub
+-                  </a>
+-                )}
+-              </div>
+-            )}
+-          </div>
+-        </details>
+-      ))}
+-    </div>
+-  );
+-}
+-
+-function StepCard({
+-  step,
+-  index,
+-  total,
+-  onClose,
+-}: {
+-  step: TimelineItem;
+-  index: number;
+-  total: number;
+-  onClose: () => void;
+-}) {
+-  return (
+-    <section
+-      role="region"
+-      aria-label={step.title}
+-      className={`pointer-events-auto mx-3 mb-2 max-h-[62dvh] overflow-y-auto rounded-2xl p-4 sm:mx-auto sm:mb-3 sm:w-[min(40rem,calc(100%-4rem))] sm:p-5 ${ds.glass}`}
+-    >
+-      <div className="flex items-start justify-between gap-3">
+-        <p className={ds.eyebrow}>
+-          {`// ${step.kind} ${String(index + 1).padStart(2, "0")}/${String(total).padStart(2, "0")}`}
+-        </p>
+-        <button
+-          type="button"
+-          onClick={onClose}
+-          aria-label="Fechar"
+-          className="-mr-1 -mt-1 rounded-full px-2 font-code text-lg leading-none text-bh-mute hover:text-bh-flare"
+-        >
+-          ×
+-        </button>
+-      </div>
+-      <h2 className="mt-1 text-xl font-semibold text-bh-flare">{step.title}</h2>
+-      <p className="mt-0.5 text-sm text-bh-text/90">{step.place}</p>
+-      <p className="mt-1 font-code text-xs text-bh-amber">{step.period}</p>
+-      <p className="mt-3 text-sm leading-relaxed text-bh-text/90">{step.description}</p>
+-    </section>
+-  );
+-}
+diff --git a/tailwind.config.ts b/tailwind.config.ts
+index b4933e6..d1ff34e 100644
+--- a/tailwind.config.ts
++++ b/tailwind.config.ts
+@@ -5,6 +5,7 @@ const config: Config = {
+   theme: {
+     extend: {
+       colors: {
++        vidro: "var(--vidro)",
+         term: {
+           bg: "#0c0c0c",
+           panel: "#1f1f1f",
+@@ -16,18 +17,19 @@ const config: Config = {
+           danger: "#e74856",
+           ink: "#0c0c0c",
+         },
+-        // Design system do "Universo" (buraco negro)
++        // Design System "Editorial Técnico": os nomes bh-* foram mantidos, mas apontam para os tokens
++        // (variáveis em globals.css), então o site inteiro troca de tema sem mexer nos componentes.
+         bh: {
+-          void: "#040203",
+-          surface: "#120a07",
+-          line: "#3a2218",
+-          ember: "#ff7a1a",
+-          amber: "#ffb454",
+-          flare: "#ffe9b8",
+-          plasma: "#ff4d1a",
+-          text: "#f3e7dc",
+-          mute: "#a08a7a",
+-          star: "#aebcff",
++          void: "rgb(var(--fundo-rgb) / <alpha-value>)",
++          surface: "rgb(var(--superficie-rgb) / <alpha-value>)",
++          line: "rgb(var(--borda-rgb) / <alpha-value>)",
++          ember: "rgb(var(--acento-rgb) / <alpha-value>)",
++          amber: "rgb(var(--destaque-rgb) / <alpha-value>)",
++          flare: "rgb(var(--texto-rgb) / <alpha-value>)",
++          plasma: "rgb(var(--erro-rgb) / <alpha-value>)",
++          text: "rgb(var(--texto-rgb) / <alpha-value>)",
++          mute: "rgb(var(--texto-2-rgb) / <alpha-value>)",
++          star: "rgb(var(--texto-2-rgb) / <alpha-value>)",
+         },
+       },
+       keyframes: {
+@@ -42,7 +44,8 @@ const config: Config = {
+         approach: "approach 3.2s cubic-bezier(0.55, 0, 0.9, 0.45) infinite",
+       },
+       fontFamily: {
+-        display: ["var(--font-display)", "system-ui", "sans-serif"],
++        display: ["var(--font-body)", "system-ui", "-apple-system", "sans-serif"], // corpo (Plus Jakarta Sans)
++        heading: ["var(--font-display)", "system-ui", "sans-serif"], // títulos (Space Grotesk)
+         code: ["var(--font-mono)", "ui-monospace", "Menlo", "monospace"],
+         mono: ["Cascadia Mono", "Consolas", "var(--font-mono)", "ui-monospace", "Menlo", "monospace"],
+       },

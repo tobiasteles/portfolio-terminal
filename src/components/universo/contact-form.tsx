@@ -42,16 +42,16 @@ export function ContactForm() {
   return (
     <form action={action} className="space-y-3">
       <Field label="// nome" error={e.name}>
-        <input name="name" required maxLength={120} autoComplete="name" defaultValue={v.name} className={ds.field} />
+        <input name="name" aria-invalid={!!e.name} required maxLength={120} autoComplete="name" defaultValue={v.name} className={ds.field} />
       </Field>
       <Field label="// e-mail" error={e.email}>
-        <input name="email" type="email" required maxLength={200} autoComplete="email" defaultValue={v.email} className={ds.field} />
+        <input name="email" aria-invalid={!!e.email} type="email" required maxLength={200} autoComplete="email" defaultValue={v.email} className={ds.field} />
       </Field>
       <Field label="// assunto" error={e.subject}>
-        <input name="subject" required maxLength={160} defaultValue={v.subject} className={ds.field} />
+        <input name="subject" aria-invalid={!!e.subject} required maxLength={160} defaultValue={v.subject} className={ds.field} />
       </Field>
       <Field label="// mensagem" error={e.message}>
-        <textarea name="message" required minLength={10} maxLength={5000} rows={4} defaultValue={v.message} className={`${ds.field} resize-y`} />
+        <textarea name="message" aria-invalid={!!e.message} required minLength={10} maxLength={5000} rows={4} defaultValue={v.message} className={`${ds.field} resize-y`} />
       </Field>
 
       {/* Honeypot: invisível para pessoas, bots tendem a preencher. */}

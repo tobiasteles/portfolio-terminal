@@ -1,7 +1,7 @@
 import { asc, count, desc, eq } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "./index";
-import { faqs, messages, profile, projects, skills, type Profile } from "./schema";
+import { faqs, messages, profile, projects, skills, timeline, type Profile } from "./schema";
 
 const DEFAULT_PROFILE: Profile = {
   id: 1,
@@ -34,6 +34,10 @@ export const getProjects = cache(() =>
 
 export const getFaqs = cache(() =>
   db.select().from(faqs).orderBy(asc(faqs.order), asc(faqs.id)),
+);
+
+export const getTimeline = cache(() =>
+  db.select().from(timeline).orderBy(asc(timeline.order), asc(timeline.id)),
 );
 
 export async function getUnreadCount() {

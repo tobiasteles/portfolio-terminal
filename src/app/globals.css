@@ -3,6 +3,36 @@
 @tailwind utilities;
 
 @layer base {
+  /* Design System "Editorial Técnico & Laboratório": tema claro (padrão) e escuro. */
+  :root {
+    --fundo: #F5F3EE; --superficie: #EBE7DF; --texto: #181A18; --texto-2: #4A4F4A;
+    --borda: #CFC9BC; --destaque: #3D523A; --acento: #B85D3B; --erro: #A8321F;
+    --vidro: rgba(245, 243, 238, 0.86);
+    --fundo-rgb: 245 243 238; --superficie-rgb: 235 231 223; --texto-rgb: 24 26 24; --texto-2-rgb: 74 79 74;
+    --borda-rgb: 207 201 188; --destaque-rgb: 61 82 58; --acento-rgb: 184 93 59; --erro-rgb: 168 50 31;
+  }
+  :root[data-theme="dark"] {
+    --fundo: #111312; --superficie: #191C1A; --texto: #EAE8E1; --texto-2: #9CA39A;
+    --borda: #2C312D; --destaque: #8FB388; --acento: #D97B54; --erro: #E5786B;
+    --vidro: rgba(17, 19, 18, 0.86);
+    --fundo-rgb: 17 19 18; --superficie-rgb: 25 28 26; --texto-rgb: 234 232 225; --texto-2-rgb: 156 163 154;
+    --borda-rgb: 44 49 45; --destaque-rgb: 143 179 136; --acento-rgb: 217 123 84; --erro-rgb: 229 120 107;
+  }
+
+  /* Só as páginas públicas (que usam bg-bh-void) seguem o tema; o /admin continua no terminal escuro. */
+  html:has(.bg-bh-void) { background: var(--fundo); color-scheme: light; }
+  html[data-theme="dark"]:has(.bg-bh-void) { color-scheme: dark; }
+  .font-display h1, .font-display h2, .font-display h3 {
+    font-family: var(--font-display), system-ui, sans-serif;
+    font-weight: 500; line-height: 1.12; letter-spacing: -0.025em;
+  }
+  :where(.font-display) a { @apply text-bh-amber decoration-bh-amber/40 hover:decoration-bh-amber; }
+  .font-display :focus-visible { outline-color: var(--acento); }
+  .font-display ::selection { background: var(--destaque); color: var(--fundo); }
+}
+
+
+@layer base {
   html {
     background: theme("colors.term.bg");
     color-scheme: dark;

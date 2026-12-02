@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/admin/profile", label: "perfil" },
   { href: "/admin/skills", label: "tecnologias" },
   { href: "/admin/projects", label: "projetos" },
+  { href: "/admin/timeline", label: "trajetória" },
   { href: "/admin/faq", label: "faq" },
   { href: "/admin/messages", label: "mensagens" },
 ];
