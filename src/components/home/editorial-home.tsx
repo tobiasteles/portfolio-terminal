@@ -10,6 +10,7 @@ import { ContactForm } from "@/components/universo/contact-form";
 import { ds } from "@/components/universo/ds";
 import { GithubIcon, LinkedinIcon, MailIcon } from "@/components/universo/icons";
 import { ThemeToggle } from "@/components/universo/theme-toggle";
+import { Marca } from "@/lib/marca";
 
 /* ------------------------------------------------------------------ */
 /* Navegação                                                            */
@@ -179,8 +180,9 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
             href="#sobre"
             onClick={(e) => irPara("sobre", e)}
             aria-label="Ir para o início"
-            className="mr-auto font-code text-base font-bold text-bh-flare no-underline"
+            className="mr-auto flex items-center gap-2.5 font-code text-base font-bold text-bh-flare no-underline"
           >
+            <Marca className="h-7 w-7 shrink-0" />
             {profile.name}
           </a>
 
@@ -230,7 +232,7 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
         <section id="sobre" aria-labelledby="t-sobre" className="scroll-mt-14 py-16 sm:py-20">
           <div className="mx-auto w-[min(1120px,100%-2.5rem)]">
             <Rotulo>01 // SOBRE</Rotulo>
-            <div className="grid gap-10 md:grid-cols-12">
+            <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
               <div className="md:col-span-7">
                 <h1 id="t-sobre" className="mb-3 text-4xl sm:text-6xl">
                   {profile.name}
@@ -280,7 +282,7 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
           {projects.length === 0 ? (
             <p className="text-bh-mute">Nenhum projeto cadastrado ainda.</p>
           ) : (
-            <div className="grid gap-5 md:grid-cols-12">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-12">
               {projects.map((p, i) => (
                 <ProjectCard key={p.id} project={p} indice={i} destacado={destaque === p.id} />
               ))}
@@ -292,14 +294,16 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
         <Secao id="trajetoria" rotulo="04 // TRAJETÓRIA" titulo="Trajetória">
           <ol className="border-t border-bh-line">
             {timeline.map((t) => (
-              <li key={t.id} className="grid gap-1 border-b border-bh-line py-4 sm:grid-cols-[11rem_1fr] sm:gap-6">
+              <li key={t.id} className="grid grid-cols-1 gap-1 border-b border-bh-line py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6">
                 <span className="font-code text-sm text-bh-ember">{t.period}</span>
-                <div>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
                   <h3 className="mb-1 text-lg">{t.title}</h3>
                   <p className="font-code text-xs text-bh-mute">
                     {t.place} · {t.kind}
                   </p>
-                  <p className="mt-2 max-w-[64ch] text-sm leading-relaxed text-bh-text/90">{t.description}</p>
+                  <p className="mt-2 max-w-[64ch] whitespace-pre-line text-sm leading-relaxed text-bh-text/90">
+                    <Texto>{t.description}</Texto>
+                  </p>
                 </div>
               </li>
             ))}
@@ -315,7 +319,7 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
 
         {/* ===== 06 // CONTATO ===== */}
         <Secao id="contato" rotulo="06 // CONTATO" titulo="Vamos conversar">
-          <div className="grid gap-10 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-10 md:grid-cols-2">
             <div>
               <dl className="border-t border-bh-line">
                 {profile.location && <Linha rotulo="Local" valor={profile.location} />}
@@ -352,15 +356,18 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
 
       <footer className="border-t border-bh-line py-6">
         <div className="mx-auto flex w-[min(1120px,100%-2.5rem)] flex-wrap items-center justify-between gap-2 font-code text-xs text-bh-mute">
-          <span>
-            © {year} {profile.name} ·{" "}
-            <Link href="/privacidade" className="no-underline hover:text-bh-flare">
-              privacidade
-            </Link>{" "}
-            ·{" "}
-            <Link href="/termos" className="no-underline hover:text-bh-flare">
-              termos
-            </Link>
+          <span className="flex items-center gap-2">
+            <Marca className="h-4 w-4 shrink-0" />
+            <span>
+              © {year} {profile.name} ·{" "}
+              <Link href="/privacidade" className="no-underline hover:text-bh-flare">
+                privacidade
+              </Link>{" "}
+              ·{" "}
+              <Link href="/termos" className="no-underline hover:text-bh-flare">
+                termos
+              </Link>
+            </span>
           </span>
           <span>{COORD}</span>
         </div>
@@ -372,6 +379,32 @@ export function EditorialHome({ profile, skills, faqs, projects, timeline, year 
 /* ------------------------------------------------------------------ */
 /* Peças                                                                */
 /* ------------------------------------------------------------------ */
+/**
+ * Transforma links em texto: "[rótulo](url)" e URLs soltas viram links clicáveis que quebram linha
+ * (o resto do texto fica como está). Só aceita http(s), então nada de javascript: etc.
+ */
+const LINKS = /\[([^\]]+)\]\s*\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s)\]]*[^\s)\].,;:!?])/g;
+
+function Texto({ children }: { children: string }) {
+  const partes: React.ReactNode[] = [];
+  let ultimo = 0;
+  for (const m of children.matchAll(LINKS)) {
+    const i = m.index ?? 0;
+    if (i > ultimo) partes.push(children.slice(ultimo, i));
+    const url = m[2] ?? m[3];
+    // Quando o "rótulo" é a própria URL (comum em certificados), mostra um texto curto no lugar.
+    const rotulo = m[1] && !/^https?:\/\//.test(m[1]) ? m[1] : "abrir link ↗";
+    partes.push(
+      <a key={i} href={url} target="_blank" rel="noopener noreferrer">
+        {rotulo}
+      </a>,
+    );
+    ultimo = i + m[0].length;
+  }
+  if (ultimo < children.length) partes.push(children.slice(ultimo));
+  return <>{partes}</>;
+}
+
 function Rotulo({ children }: { children: string }) {
   return (
     <p className="mb-6 inline-block border border-bh-ember px-2.5 py-0.5 font-code text-[13px] tracking-[0.06em] text-bh-ember">
@@ -497,7 +530,7 @@ function SkillsPanel({
       <p className="mb-6 max-w-[64ch] font-code text-xs leading-relaxed text-bh-mute">
         em vez de porcentagem: desde quando eu uso cada tecnologia e os projetos em que ela aparece. Toque num projeto para ir até ele.
       </p>
-      <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-8 md:grid-cols-2">
         {SKILL_CATEGORIES.map((category) => {
           const items = skills
             .filter((s) => s.category === category)
@@ -577,7 +610,9 @@ function ProjectCard({ project, indice, destacado }: { project: OrbitProject; in
         />
       )}
       <h3 className="mb-3 mt-3 text-xl">{project.title}</h3>
-      <p className="whitespace-pre-line text-sm leading-relaxed text-bh-text/90">{project.description}</p>
+      <p className="whitespace-pre-line text-sm leading-relaxed text-bh-text/90 [overflow-wrap:anywhere]">
+        <Texto>{project.description}</Texto>
+      </p>
       {project.technologies.length > 0 && (
         <ul className="mt-4 flex flex-wrap gap-1.5">
           {project.technologies.map((t) => (
@@ -617,7 +652,9 @@ function FaqPanel({ faqs }: { faqs: Faq[] }) {
               +
             </span>
           </summary>
-          <p className="mt-2 whitespace-pre-line text-bh-text/85">{f.answer}</p>
+          <p className="mt-2 whitespace-pre-line text-bh-text/85 [overflow-wrap:anywhere]">
+            <Texto>{f.answer}</Texto>
+          </p>
         </details>
       ))}
     </div>

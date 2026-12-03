@@ -12,10 +12,9 @@ export default function NotFound() {
     <main className="grid min-h-dvh place-items-center bg-bh-void px-6 font-display text-bh-text">
       <div className="text-center">
         <p className={ds.eyebrow}>{"// erro 404"}</p>
-        <h1 className="mt-2 text-4xl font-semibold text-bh-flare sm:text-5xl">Além do horizonte de eventos</h1>
+        <h1 className="mt-2 text-4xl font-semibold text-bh-flare sm:text-5xl">Página não encontrada</h1>
         <p className="mx-auto mt-3 max-w-md text-bh-mute">
-          Essa página não existe, ou foi engolida por um buraco negro. Daqui não volta nem a luz, mas o botão abaixo
-          leva você de volta.
+          Esse endereço não existe ou mudou de lugar. O botão abaixo leva você de volta ao início.
         </p>
         <Link href="/" className={`mt-6 ${ds.btnPrimary}`}>
           Voltar ao início

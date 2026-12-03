@@ -13,7 +13,7 @@ export default async function ProfilePage() {
     <>
       <PageHeader
         title="perfil"
-        description="Informações pessoais e foto exibidas na seção Sobre do site (a foto aparece dentro do buraco negro)."
+        description="Informações pessoais e foto exibidas na seção Sobre do site (a foto aparece ao lado do texto, em formato retrato 4:5)."
       />
 
       <form action={saveProfile} className="card grid max-w-4xl gap-4">

@@ -8,7 +8,7 @@ import { siteUrl } from "@/lib/site";
 // Lê nome/cargo do banco a cada requisição (não congela no build).
 export const dynamic = "force-dynamic";
 
-export const alt = "Portfólio com um buraco negro e projetos em órbita";
+export const alt = "Portfólio de desenvolvimento web e educação, em papel quadriculado com um diagrama de órbita";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

@@ -1,7 +1,6 @@
 /**
- * Linha do tempo que vira planetas na seção "Trajetória".
- * Edite à vontade: cada item vira um planeta (na ordem da lista, que também é a ordem das órbitas).
- * `label` é o nome curto que aparece no planeta; o resto aparece no cartão ao tocar nele.
+ * Trajetória padrão do site: aparece enquanto a tabela `timeline` estiver vazia.
+ * Depois de importá-la em /admin/timeline, é lá que se edita (esta lista deixa de ser usada).
  */
 export type TimelineItem = {
   id: string;

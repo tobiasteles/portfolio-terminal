@@ -32,10 +32,17 @@ const body = Plus_Jakarta_Sans({
 // Aplica o tema salvo antes da primeira pintura (evita "flash"). Padrão: claro.
 const THEME_SCRIPT = `try{var t=localStorage.getItem("tema");document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light")}catch(e){document.documentElement.setAttribute("data-theme","light")}`;
 
+// Corta na última palavra inteira (a prévia do WhatsApp/Google não termina no meio de uma palavra).
+function resumir(texto: string, max: number) {
+  const limpo = texto.replace(/\s+/g, " ").trim();
+  if (limpo.length <= max) return limpo;
+  return `${limpo.slice(0, max).replace(/\s+\S*$/, "")}…`;
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const profile = await getProfile();
   const title = `${profile.name} | ${profile.headline}`;
-  const description = profile.bio.replace(/\s+/g, " ").slice(0, 160);
+  const description = resumir(profile.bio, 155);
 
   return {
     metadataBase: new URL(siteUrl),
